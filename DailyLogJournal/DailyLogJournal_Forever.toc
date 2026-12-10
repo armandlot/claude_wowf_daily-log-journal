@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Daily Log Journal
+## Notes: Journal de bord : sessions de jeu, temps forts, notes et todo list.
+## Author: Armand
+## Version: 0.1.0
+## SavedVariablesPerCharacter: DailyLogJournalDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+
+Core.lua
+Sessions.lua
+Commands.lua
