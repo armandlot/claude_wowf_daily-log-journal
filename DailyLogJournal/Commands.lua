@@ -79,6 +79,8 @@ local function ShowHelp()
     ns.Print("  /journal log [n] : n dernières entrées du journal (15 par défaut)")
     ns.Print("  /journal ui : ouvrir/fermer la fenêtre à onglets")
     ns.Print("  /journal minimap : afficher/cacher le bouton de la minimap")
+    ns.Print("  /journal encart : afficher/cacher l'encart des todos à l'écran")
+    ns.Print("  /journal encart reset : remettre l'encart à sa place par défaut")
     for _, line in ipairs(ns.NOTES_HELP) do
         ns.Print(line)
     end
@@ -106,6 +108,14 @@ SlashCmdList.DAILYLOGJOURNAL = function(msg)
         s.showMinimapButton = s.showMinimapButton == false
         ns.UpdateMinimapButton()
         ns.Print("bouton de la minimap : %s.", s.showMinimapButton and "affiché" or "caché")
+    elseif cmd == "encart" or cmd == "tracker" then
+        if rest == "reset" then
+            ns.ResetTodoTrackerPosition()
+            ns.Print("encart des todos remis à sa place par défaut.")
+        else
+            local shown = ns.ToggleTodoTracker()
+            ns.Print("encart des todos : %s.", shown and "affiché (s'il reste un todo)" or "masqué")
+        end
     elseif ns.HandleNotesCommand(cmd, rest) then
         -- traité par Notes.lua
     else

@@ -4,7 +4,7 @@ Addon de journal de bord pour WoW Forever : découpage du jeu en sessions,
 temps forts, notes et todo list pour les sessions suivantes, et historique
 sur toute la vie du personnage.
 
-## État : v0.4.0, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
+## État : v0.5.0, encart des todos à l'écran, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
 
 - Découpage en sessions : une session commence à `PLAYER_LOGIN` et se termine à `PLAYER_LOGOUT`.
   - Un `/reload` ne coupe pas la session (détecté via `PLAYER_ENTERING_WORLD`).
@@ -43,6 +43,15 @@ sur toute la vie du personnage.
 - Ouverture au login : comme avant, mais dans la fenêtre à onglets, sur Todo s'il reste un todo à faire, sinon Notes.
 - Nouvelles commandes : `/journal ui` (ouvrir/fermer la fenêtre), `/journal minimap` (afficher/cacher le bouton). Toutes les commandes précédentes restent ; `/journal notes`, `/journal note` et `/journal todo` sans texte ouvrent les onglets correspondants.
 
+## Encart des todos à l'écran (v0.5.0)
+
+- Petit cadre flottant, façon suivi de quêtes, qui liste les **todos non terminés** (8 lignes au plus, puis « + N autre(s) »). Il se cache tout seul quand il n'y a aucun todo ouvert et réapparaît dès qu'on en ajoute un.
+- **Une case à cocher par ligne** : cocher termine le todo sans ouvrir la fenêtre du journal. La ligne disparaît de l'encart ; le todo reste dans l'onglet Todo, coché, avec sa date et sa session de réalisation.
+- Encart et onglet Todo utilisent les mêmes données (`DailyLogJournalDB.todos`) : un ajout, une coche ou une suppression, d'un côté ou par commande, met l'autre à jour aussitôt.
+- Titre de l'encart : clic gauche replie/déplie, clic droit ouvre l'onglet Todo, glisser déplace l'encart. La position est sauvegardée par personnage (`settings.trackerPoint`), l'état replié aussi (`settings.trackerCollapsed`).
+- Position par défaut : en haut à droite, sous la minimap.
+- Réglages : case « Encart des todos à l'écran » dans l'onglet Réglages, ou `/journal encart` (afficher/masquer) ; `/journal encart reset` remet l'encart à sa place par défaut.
+
 ## Notes et todo list pour les prochaines sessions
 
 - Onglets Todo et Notes de la fenêtre principale : saisie en haut (Entrée ou le bouton « + Todo » / « + Note » ajoute à la liste de l'onglet), cases à cocher pour les todos, croix pour supprimer, bouton « Retirer les terminés ».
@@ -72,11 +81,16 @@ sur toute la vie du personnage.
   - les onglets sont des boutons simples en haut de la fenêtre (pas les onglets de Blizzard), pour ne dépendre d'aucun modèle d'onglet propre à une version ;
   - les liens d'objets du butin s'affichent en couleur dans les onglets Session et Journal mais ne sont pas cliquables ;
   - rien n'est protégé : la fenêtre et le bouton s'ouvrent aussi en combat, seul l'enregistrement au journal attend la fin du combat.
+- Encart des todos (v0.5.0), à valider en jeu :
+  - le modèle `BackdropTemplate` (fond sombre semi-transparent et bordure d'infobulle) existe dans le client Forever ; sinon l'encart s'affiche sans fond ;
+  - position par défaut choisie à l'aveugle (en haut à droite, 90 px du bord, 260 px sous le haut de l'écran) : elle peut chevaucher le suivi des quêtes de Blizzard ou un autre addon ; il suffit de glisser le titre ;
+  - l'encart reste visible en combat et cliquable (aucune action protégée) : dites-moi si vous préférez qu'il se cache en combat ;
+  - la position est gardée dans la base de l'addon (`SetDontSavePosition`), pas dans le cache d'interface du jeu.
 
 ## Tests hors jeu
 
 - `lua5.1 tests/simulation.lua` rejoue une session avec une API WoW factice (journal et résumé).
-- `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
+- `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) et l'encart des todos (coche depuis l'encart, synchronisation avec l'onglet, repli, glisser, réglage) avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
 
 ## Installation
 
@@ -137,6 +151,16 @@ Jouer ensuite quelques minutes (rendre une quête, changer de zone, monter de ni
 5. **Glisser le bouton** autour de la minimap, faire `/reload` : il doit rester à sa nouvelle place.
 6. Dans Réglages, décocher « Bouton sur la minimap » : le bouton disparaît ; `/journal minimap` le fait revenir.
 7. À me signaler : un bouton mal placé (trop loin du bord, caché derrière un autre), un texte qui dépasse, un onglet illisible, ou une capture de la fenêtre pour juger l'aspect.
+
+### 5 ter. Tester l'encart des todos (nouveau en v0.5.0)
+
+1. Ajouter deux todos (`/journal todo Acheter des sacs`, `/journal todo Vendre les gris`) : un **petit cadre « - Todo (2) »** apparaît en haut à droite, sous la minimap.
+2. **Cocher une ligne** dans le cadre, fenêtre du journal fermée : la ligne disparaît et le titre passe à « Todo (1) ». Ouvrir `/journal notes` : le todo est coché dans l'onglet Todo.
+3. Dans l'onglet Todo, décocher ce todo : il revient dans le cadre.
+4. Clic gauche sur le titre du cadre : il se replie, puis se déplie. Clic droit : l'onglet Todo s'ouvre.
+5. **Glisser le titre** pour déplacer le cadre, faire `/reload` : il doit rester à sa place. `/journal encart reset` le remet en haut à droite.
+6. Cocher tous les todos : le cadre disparaît. `/journal encart` (ou la case dans Réglages) le masque ou le réaffiche.
+7. À me signaler : un cadre qui chevauche le suivi des quêtes, un texte trop long qui déborde, ou une capture pour juger l'aspect.
 
 ### 6. Tester le rappel au login suivant
 

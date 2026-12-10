@@ -45,7 +45,14 @@ local function Build(panel)
             s().showMinimapButton = v
             if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
         end)
-    Place(panel.minimapCheck, 10)
+    Place(panel.minimapCheck)
+
+    panel.trackerCheck = ns.CreateCheck(panel, "Encart des todos à l'écran (s'il en reste)",
+        function(v)
+            s().showTodoTracker = v
+            ns.RefreshTodoTracker()
+        end)
+    Place(panel.trackerCheck, 10)
 
     local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetText("Butin noté au journal à partir de la qualité :")
@@ -61,6 +68,8 @@ local function Build(panel)
     help:SetJustifyH("LEFT")
     help:SetText("Minimap : clic gauche ouvre ou ferme cette fenêtre, clic droit ouvre la todo, "
         .. "glisser le bouton le déplace autour de la minimap.\n"
+        .. "Encart des todos : cocher une ligne la termine ; titre : clic gauche replie, "
+        .. "clic droit ouvre la todo, glisser déplace.\n"
         .. "Commandes : /journal help. Le journal n'est écrit qu'hors combat : "
         .. "un temps fort reçu en combat est noté à la sortie du combat.")
     Place(help)
@@ -71,6 +80,7 @@ local function Refresh(panel)
     panel.autoCheck:SetChecked(s.showNotesAtLogin ~= false)
     panel.summaryCheck:SetChecked(s.summaryOnLogin and true or false)
     panel.minimapCheck:SetChecked(s.showMinimapButton ~= false)
+    panel.trackerCheck:SetChecked(s.showTodoTracker ~= false)
     panel.quality:SetText(QualityLabel(s.lootMinQuality))
 end
 
