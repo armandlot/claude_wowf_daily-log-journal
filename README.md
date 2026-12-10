@@ -95,7 +95,7 @@ Entrer en jeu avec un personnage, puis dans le chat :
 | Taper | Ce qu'on doit voir |
 |---|---|
 | `/journal help` | Une liste de commandes préfixée « Journal : » en bleu. **C'est le test le plus important** : si à la place le jeu ouvre autre chose (guide de l'aventurier, etc.) ou ne fait rien, la commande `/journal` est en conflit, me le signaler. |
-| `/journal` | La session en cours : début, durée, niveau, or. |
+| `/journal` | La session en cours : numéro, heure de début, niveau. |
 | `/journal todo Vendre les sacs à l'HV` | Confirmation qu'un todo a été ajouté. |
 | `/journal note Penser à la quête du Défias` | Confirmation qu'une note a été ajoutée. |
 | `/journal notes` | **La fenêtre « Journal : notes et todo »** s'ouvre avec la note et le todo. Vérifier qu'on peut cocher le todo, en ajouter un depuis la zone de saisie (touche Entrée), la déplacer et la fermer (croix ou Échap). |
