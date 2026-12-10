@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.DB_VERSION = 1
+ns.DB_VERSION = 2
 
 -- Préfixe coloré pour les messages dans le chat.
 local PREFIX = "|cff66bbffJournal|r : "
@@ -12,12 +12,24 @@ function ns.Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
 end
 
+-- Réglages par défaut (modifiables plus tard par une interface).
+ns.DEFAULT_SETTINGS = {
+    -- Qualité minimale d'un objet ramassé pour figurer au journal :
+    -- 0 gris, 1 blanc, 2 vert, 3 bleu (rare), 4 violet (épique), 5 légendaire.
+    lootMinQuality = 3,
+    -- Afficher le résumé de la session précédente à la connexion.
+    summaryOnLogin = true,
+}
+
 -- Structure vide de la base de données par personnage.
 -- notes et todos sont réservés pour les prochaines étapes.
 local function NewDB()
     return {
         version = ns.DB_VERSION,
         sessions = {},
+        journal = {},    -- journal continu : une entrée par temps fort
+        zonesSeen = {},  -- zones et sous-zones déjà visitées : [nom] = date
+        settings = {},
         notes = {},
         todos = {},
     }
@@ -32,9 +44,27 @@ local function InitDB()
     db.sessions = db.sessions or {}
     db.notes = db.notes or {}
     db.todos = db.todos or {}
-    -- Emplacement des futures migrations : if (db.version or 0) < 2 then ... end
+    -- v2 : journal continu, zones visitées, réglages.
+    db.journal = db.journal or {}
+    db.zonesSeen = db.zonesSeen or {}
+    db.settings = db.settings or {}
+    for key, value in pairs(ns.DEFAULT_SETTINGS) do
+        if db.settings[key] == nil then
+            db.settings[key] = value
+        end
+    end
     db.version = ns.DB_VERSION
     ns.db = db
+end
+
+function ns.Now()
+    return GetServerTime and GetServerTime() or time()
+end
+
+-- Vrai si la valeur est une « valeur secrète » de Midnight, illisible
+-- par les addons (cas des données de combat restreintes).
+function ns.IsSecret(value)
+    return issecretvalue ~= nil and issecretvalue(value) and true or false
 end
 
 -- Cadre unique qui distribue les événements vers les fonctions inscrites.

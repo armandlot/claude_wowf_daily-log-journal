@@ -1,20 +1,8 @@
 -- Daily Log Journal : commande /journal
 local _, ns = ...
 
-local function FormatDuration(seconds)
-    seconds = math.max(0, math.floor(seconds or 0))
-    local h = math.floor(seconds / 3600)
-    local m = math.floor((seconds % 3600) / 60)
-    if h > 0 then
-        return ("%d h %02d min"):format(h, m)
-    end
-    return ("%d min"):format(m)
-end
-
-local function SessionDuration(session)
-    local stop = session.stopTime or (GetServerTime and GetServerTime() or time())
-    return stop - session.startTime
-end
+local FormatDuration = ns.FormatDuration
+local SessionDuration = ns.SessionDuration
 
 local function ShowCurrent()
     local session = ns.GetCurrentSession()
@@ -55,10 +43,40 @@ local function ShowHistory(count)
     end
 end
 
+-- Résumé d'une session : la session n°id, sinon la session en cours,
+-- sinon la dernière.
+local function ShowSummary(id)
+    local sessions = ns.db.sessions
+    local session = id and sessions[id] or ns.GetCurrentSession() or sessions[#sessions]
+    if not session then
+        ns.Print("aucune session enregistrée.")
+        return
+    end
+    ns.PrintSummary(session)
+end
+
+-- Dernières entrées du journal continu, toutes sessions confondues.
+local function ShowLog(count)
+    local journal = ns.db.journal
+    if #journal == 0 then
+        ns.Print("le journal est vide.")
+        return
+    end
+    count = math.min(math.max(1, count or 15), #journal)
+    ns.Print("%d dernière(s) entrée(s) du journal sur %d :", count, #journal)
+    for i = #journal - count + 1, #journal do
+        local entry = journal[i]
+        DEFAULT_CHAT_FRAME:AddMessage(("  %s  %s"):format(
+            date("%d/%m %H:%M", entry.time), ns.FormatEntry(entry)))
+    end
+end
+
 local function ShowHelp()
     ns.Print("commandes :")
     ns.Print("  /journal : session en cours")
     ns.Print("  /journal sessions [n] : n dernières sessions (10 par défaut)")
+    ns.Print("  /journal resume [n] : temps forts de la session n (en cours par défaut)")
+    ns.Print("  /journal log [n] : n dernières entrées du journal (15 par défaut)")
     for _, line in ipairs(ns.NOTES_HELP) do
         ns.Print(line)
     end
@@ -75,6 +93,10 @@ SlashCmdList.DAILYLOGJOURNAL = function(msg)
         ShowCurrent()
     elseif cmd == "sessions" then
         ShowHistory(tonumber(rest))
+    elseif cmd == "resume" or cmd == "résumé" then
+        ShowSummary(tonumber(rest))
+    elseif cmd == "log" then
+        ShowLog(tonumber(rest))
     elseif ns.HandleNotesCommand(cmd, rest) then
         -- traité par Notes.lua
     else

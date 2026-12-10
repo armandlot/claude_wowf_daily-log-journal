@@ -7,9 +7,7 @@ local _, ns = ...
 -- la fin d'une session coupée sans PLAYER_LOGOUT (plantage du client).
 local HEARTBEAT = 60
 
-local function Now()
-    return GetServerTime and GetServerTime() or time()
-end
+local Now = ns.Now
 
 -- Photo de l'état du personnage, prise au début et à la fin d'une session.
 local function Snapshot()
@@ -54,7 +52,9 @@ local function StartSession()
         lastSeen = now,
         start = Snapshot(),
         reloads = 0,
-        events = {}, -- futurs temps forts : { time = ..., type = ..., text = ... }
+        moneyGained = 0, -- cuivre gagné pendant la session (somme des hausses)
+        moneySpent = 0,  -- cuivre dépensé pendant la session (somme des baisses)
+        -- Les temps forts sont dans ns.db.journal, avec session = id.
     }
     sessions[#sessions + 1] = session
     return session
@@ -71,6 +71,17 @@ local function MergeReload()
         return
     end
     sessions[n] = nil
+    -- Les entrées du journal notées entre PLAYER_LOGIN et ici
+    -- reviennent à la session rouverte.
+    local journal = ns.db.journal
+    for i = #journal, 1, -1 do
+        local entry = journal[i]
+        if entry.session == current.id then
+            entry.session = previous.id
+        elseif entry.session and entry.session < current.id then
+            break
+        end
+    end
     previous.stopTime = nil
     previous.endReason = nil
     previous.stop = nil

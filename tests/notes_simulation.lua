@@ -34,6 +34,13 @@ function GetServerTime() return clock end
 function UnitLevel() return 10 end
 function GetMoney() return 0 end
 function GetRealZoneText() return "Elwynn" end
+-- Bouchons utilisés par le journal continu (Journal.lua, Tracking.lua).
+function GetSubZoneText() return "" end
+function InCombatLockdown() return false end
+function UnitAffectingCombat() return false end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+C_QuestLog = { GetTitleForQuestID = function(id) return "Quête " .. id end }
+C_Item = { GetItemQualityByID = function() return nil end }
 C_Timer = {
     After = function(_, fn) timers[#timers + 1] = fn end,
     NewTicker = function() end,
@@ -41,8 +48,15 @@ C_Timer = {
 SlashCmdList = {}
 date, time = os.date, os.time
 
+-- Charge les fichiers dans l'ordre du .toc, comme le jeu.
+local TOC_FILES = {}
+for line in io.lines("DailyLogJournal/DailyLogJournal_Forever.toc") do
+    local file = line:match("^([%w_]+)%.lua%s*$")
+    if file then TOC_FILES[#TOC_FILES + 1] = file end
+end
+
 local ns = {}
-for _, file in ipairs({ "Core", "Sessions", "Commands", "Notes", "NotesUI" }) do
+for _, file in ipairs(TOC_FILES) do
     assert(loadfile("DailyLogJournal/" .. file .. ".lua"))("DailyLogJournal", ns)
 end
 local eventFrame = frames[1]
