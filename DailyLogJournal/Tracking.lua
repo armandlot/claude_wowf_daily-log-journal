@@ -1,5 +1,5 @@
 -- Daily Log Journal : capture des temps forts.
--- Niveau, quêtes rendues, butin rare, zones, morts, or gagné ou dépensé.
+-- Niveau, quêtes rendues, butin rare, zones, morts (l'or est dans Gold.lua).
 local _, ns = ...
 
 -- Renvoie nil à la place d'une valeur secrète (illisible par l'addon).
@@ -211,28 +211,7 @@ ns.RegisterEvent("PLAYER_DEAD", function()
     })
 end)
 
----------------------------------------------------------------------------
--- Or : cumul des gains et dépenses de la session (pas d'entrée au journal)
----------------------------------------------------------------------------
-local lastMoney
-
-ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
-    lastMoney = GetMoney()
-end)
-
-ns.RegisterEvent("PLAYER_MONEY", function()
-    local money = GetMoney()
-    local session = ns.GetCurrentSession()
-    if lastMoney and session then
-        local delta = money - lastMoney
-        if delta > 0 then
-            session.moneyGained = (session.moneyGained or 0) + delta
-        elseif delta < 0 then
-            session.moneySpent = (session.moneySpent or 0) - delta
-        end
-    end
-    lastMoney = money
-end)
+-- L'or gagné et perdu est suivi dans Gold.lua.
 
 -- Pour les tests hors jeu.
 ns._FormatToPattern = FormatToPattern

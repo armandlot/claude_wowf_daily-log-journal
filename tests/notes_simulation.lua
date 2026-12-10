@@ -36,13 +36,17 @@ function CreateFrame(_, name)
     return f
 end
 UIParent, UISpecialFrames = Stub(), {}
+local fonts = {}
+function CreateFont(name) local f = Stub(); f.name = name; fonts[name] = f; _G[name] = f; return f end
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 Minimap, GameTooltip = Stub(), Stub()
 local cursor = { 500, 400 }
 function GetCursorPosition() return cursor[1], cursor[2] end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) output[#output + 1] = msg end }
 function GetServerTime() return clock end
 function UnitLevel() return 10 end
-function GetMoney() return 0 end
+money = 0
+function GetMoney() return money end
 function GetRealZoneText() return "Elwynn" end
 -- Bouchons utilisés par le journal continu (Journal.lua, Tracking.lua).
 function GetSubZoneText() return "" end
@@ -144,7 +148,7 @@ ns.GetTabButton("journal").scripts.OnClick()
 local journalPanel = ns.GetTabPanel("journal")
 Check(journalPanel.box.text.text:find("quête rendue : Les Murlocs") ~= nil, "onglet Journal : entrée affichée")
 ns.AddEntry("death", { zone = "Elwynn" })
-Check(journalPanel.box.text.text:find("^|cff888888[^\n]*mort à Elwynn") ~= nil, "onglet Journal rafraîchi, plus récent en premier")
+Check(journalPanel.box.text.text:find("^|cff%x+[^\n]*mort à Elwynn") ~= nil, "onglet Journal rafraîchi, plus récent en premier")
 ns.GetTabButton("settings").scripts.OnClick()
 local settingsPanel = ns.GetTabPanel("settings")
 Check(settingsPanel.autoCheck.checked and settingsPanel.minimapCheck.checked, "réglages affichés")
@@ -272,5 +276,54 @@ Check(not tracker.shown, "aucun todo ouvert : encart caché")
 ns.AddTodo("Nouveau todo")
 Check(tracker.shown and tracker.title.text == "- Todo (1)", "nouveau todo : encart réapparu")
 
+
+-- Skin journal (Skin.lua) et bilan d'or dans l'interface (v0.6.0).
+Check(ns.db.settings.skin == "journal" and ns.GetSkin() == "journal", "skin journal par défaut")
+Check(fonts.DailyLogJournalFont_title ~= nil and fonts.DailyLogJournalFont_body ~= nil, "polices du journal créées")
+ns.ShowMainWindow("session")
+Check(win.parchment[1].shown and win.bookBorder.shown and win.bookTitle.shown and win.ornament.shown,
+    "fenêtre : parchemin, cadre, titre et filet affichés")
+Check(ns.GetTabButton("session").leather.shown and ns.GetTabButton("session").underline.shown
+    and not ns.GetTabButton("todo").underline.shown, "onglets en cuir, onglet choisi souligné")
+Check(ns.GetTabButton("session").point[3] == -38,
+    "disposition du skin journal (titre plus grand)")
+Check(tracker.parchment[1].shown, "encart des todos sur parchemin")
+Check(ns.Ink("head", "x") == "|cff7a1f0fx|r", "encre brune pour les titres")
+-- Or : session 2 gagne et perd, puis session 3.
+local s2 = ns.GetCurrentSession()
+money = 10000; Fire("PLAYER_MONEY")
+money = 7000; Fire("PLAYER_MONEY")
+Check(s2.moneyGained == 10000 and s2.moneySpent == 3000, "or de la session 2 cumulé")
+Fire("PLAYER_LOGOUT")
+clock = clock + 86400
+Fire("PLAYER_LOGIN")
+Fire("PLAYER_ENTERING_WORLD", true, false)
+RunTimers()
+ns.ShowMainWindow("session")
+sessionPanel.current.scripts.OnClick()
+local text = sessionPanel.box.text.text
+Check(text:find("Or de la session précédente %(n°2") and text:find("%+1 po") and text:find("%-30 pa")
+    and text:find("%+70 pa"), "onglet Session : or gagné, perdu et net de la session précédente")
+Check(text:find("Bourse : 0 pc → 70 pa") ~= nil, "bourse début → fin de la session précédente")
+sessionPanel.prev.scripts.OnClick()
+text = sessionPanel.box.text.text
+Check(sessionPanel.title.text == "Session 2 sur 3" and text:find("Or de cette session") and text:find("%+1 po"),
+    "session plus ancienne : son bilan d'or reste visible")
+ns.ShowNotesWindow(true)
+Check(ns.GetTabPanel("todo").subtitle.text:find("%(or : %+70 pa%)") ~= nil, "rappel au login : or net de la session précédente")
+-- Passage au skin classique par les réglages, puis retour par la commande.
+ns.ShowMainWindow("settings")
+Check(settingsPanel.skin.text == "Journal (parchemin)", "réglage : skin affiché")
+settingsPanel.skin.scripts.OnClick()
+Check(ns.db.settings.skin == "classic" and settingsPanel.skin.text == "Classique", "réglage : skin classique choisi")
+Check(not win.parchment[1].shown and not win.bookBorder.shown and not ns.GetTabButton("session").leather.shown
+    and ns.GetTabButton("session").point[3] == -30,
+    "skin classique : décor masqué, disposition d'origine")
+Check(not tracker.parchment[1].shown and ns.Ink("head", "x") == "|cffffd100x|r", "encart et couleurs classiques")
+Run("skin journal")
+Check(ns.GetSkin() == "journal" and win.parchment[1].shown and tracker.parchment[1].shown, "/journal skin journal")
+Run("skin")
+Check(ns.GetSkin() == "classic", "/journal skin bascule")
+Run("skin journal")
 print(("\n%d sortie(s) chat, %d échec(s)"):format(#output, failures))
 os.exit(failures == 0 and 0 or 1)

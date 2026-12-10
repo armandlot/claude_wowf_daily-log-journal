@@ -94,8 +94,9 @@ function ns.CollectHighlights(session)
     return h
 end
 
--- Lignes du résumé d'une session, prêtes à afficher.
-function ns.BuildSummary(session)
+-- Lignes du résumé d'une session, prêtes à afficher. Avec withoutGold,
+-- la ligne d'or est omise (l'onglet Session a son propre bloc d'or).
+function ns.BuildSummary(session, withoutGold)
     local lines = {}
     local function add(fmt, ...)
         lines[#lines + 1] = select("#", ...) > 0 and fmt:format(...) or fmt
@@ -136,13 +137,14 @@ function ns.BuildSummary(session)
         add("  Morts (%d) : %s", #h.deaths, JoinLimited(h.deaths))
     end
 
-    local gained, spent = session.moneyGained or 0, session.moneySpent or 0
-    if gained > 0 or spent > 0 then
+    local gained, spent = ns.GoldTotals(session)
+    if (gained > 0 or spent > 0) and not withoutGold then
         any = true
-        local net = gained - spent
-        add("  Or : +%s gagnés, -%s dépensés (bilan %s%s)",
-            ns.FormatMoney(gained), ns.FormatMoney(spent),
-            net < 0 and "-" or "+", ns.FormatMoney(net))
+        add("  Or : %s", ns.GoldShortText(session))
+        local detail = ns.GoldDetailText(session)
+        if detail ~= "" then
+            add("    dont %s", detail)
+        end
     end
 
     if not any then
