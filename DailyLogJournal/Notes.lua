@@ -23,10 +23,14 @@ local function Clean(text)
     return text
 end
 
--- Prévient la fenêtre (si elle est chargée) que les données ont changé.
+-- Prévient la fenêtre et l'encart à l'écran que les données ont changé :
+-- les deux restent ainsi synchronisés.
 local function Changed()
     if ns.RefreshNotesWindow then
         ns.RefreshNotesWindow()
+    end
+    if ns.RefreshTodoTracker then
+        ns.RefreshTodoTracker()
     end
 end
 

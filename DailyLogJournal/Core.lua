@@ -22,6 +22,8 @@ ns.DEFAULT_SETTINGS = {
     -- Bouton de la minimap : affiché, et sa position (angle en degrés).
     showMinimapButton = true,
     minimapAngle = 220,
+    -- Encart des todos à l'écran (TodoTracker.lua).
+    showTodoTracker = true,
 }
 
 -- Structure vide de la base de données par personnage.

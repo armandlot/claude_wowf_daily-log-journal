@@ -22,6 +22,7 @@ local function Stub()
         if k == "GetCenter" then return function() return 500, 400 end end
         if k == "GetEffectiveScale" then return function() return 1 end end
         if k == "SetPoint" then return function(self, ...) self.point = { ... } end end
+        if k == "GetPoint" then return function(self) if self.point then return unpack(self.point) end end end
         if k == "SetEnabled" then return function(self, v) self.enabled = v end end
         if k == "GetName" then return function(self) return self.name end end
         if k == "CreateFontString" or k == "CreateTexture" then return function() return Stub() end end
@@ -194,6 +195,82 @@ Check(not ns.ShouldShowNotesAtLogin(), "ouverture auto désactivée")
 Run("auto")
 Check(ns.ShouldShowNotesAtLogin(), "ouverture auto réactivée")
 Run("help")
+
+-- Encart des todos à l'écran (TodoTracker.lua).
+local function FindFrame(name)
+    for _, f in ipairs(frames) do if f.name == name then return f end end
+end
+local tracker = FindFrame("DailyLogJournalTodoTracker")
+Check(tracker and tracker.shown, "encart affiché : un todo reste ouvert")
+Check(tracker.title.text == "- Todo (1)", "titre de l'encart : 1 todo")
+Run("todo Réparer l'armure")
+Run("todo Vendre les gris")
+Check(tracker.title.text == "- Todo (3)" and tracker.rows[3].shown
+    and tracker.rows[3].text.text == "Vendre les gris", "ajout par commande : encart synchronisé")
+-- Cocher dans l'encart, fenêtre fermée.
+Check(not win.shown, "fenêtre du journal fermée")
+local row = tracker.rows[2]
+local target = ns.db.todos[row.todoIndex]
+Check(target.text == "Réparer l'armure", "ligne 2 de l'encart = bon todo")
+row.check.checked = true
+row.check.scripts.OnClick(row.check)
+Check(target.done and target.doneSession == 2, "case cochée dans l'encart : todo terminé")
+Check(not win.shown, "la fenêtre reste fermée")
+Check(tracker.title.text == "- Todo (2)" and not tracker.rows[3].shown
+    and not tracker.rows[2].check.checked, "ligne cochée retirée de l'encart")
+-- Synchronisation avec l'onglet Todo.
+Run("notes")
+ns.ShowMainWindow("todo")
+Check(todoPanel.header.text == "Todo : 2 à faire sur 3", "onglet Todo à jour après coche dans l'encart")
+todoPanel.rows[3].check.checked = true
+todoPanel.rows[3].check.scripts.OnClick(todoPanel.rows[3].check)
+Check(tracker.title.text == "- Todo (1)", "coche dans l'onglet : encart à jour")
+todoPanel.rows[3].check.checked = false
+todoPanel.rows[3].check.scripts.OnClick(todoPanel.rows[3].check)
+Check(tracker.title.text == "- Todo (2)", "décocher dans l'onglet : la ligne revient")
+ns.ToggleMainWindow()
+-- Repli, déplacement, clic droit.
+tracker.header.scripts.OnMouseDown(tracker.header)
+tracker.header.scripts.OnClick(tracker.header, "LeftButton")
+Check(ns.db.settings.trackerCollapsed and tracker.title.text == "+ Todo (2)"
+    and not tracker.rows[1].shown, "clic gauche sur le titre : encart replié")
+tracker.header.scripts.OnMouseDown(tracker.header)
+tracker.header.scripts.OnClick(tracker.header, "LeftButton")
+Check(not ns.db.settings.trackerCollapsed and tracker.rows[1].shown, "second clic : déplié")
+tracker.header.scripts.OnMouseDown(tracker.header)
+tracker.header.scripts.OnDragStart(tracker.header)
+tracker.point = { "CENTER", UIParent, "CENTER", 120.4, -30.6 }
+tracker.header.scripts.OnDragStop(tracker.header)
+tracker.header.scripts.OnClick(tracker.header, "LeftButton")
+local p = ns.db.settings.trackerPoint
+Check(p and p[1] == "CENTER" and p[3] == 120 and p[4] == -31, "glisser : position sauvegardée")
+Check(not ns.db.settings.trackerCollapsed, "le clic qui termine un glisser ne replie pas")
+tracker.header.scripts.OnMouseDown(tracker.header)
+tracker.header.scripts.OnClick(tracker.header, "RightButton")
+Check(win.shown and ns.GetCurrentTab() == "todo", "clic droit : onglet Todo ouvert")
+ns.ToggleMainWindow()
+Run("encart reset")
+Check(ns.db.settings.trackerPoint == nil and tracker.point[1] == "TOPRIGHT", "/journal encart reset")
+-- Plus de MAX_ROWS todos.
+for i = 1, 9 do ns.AddTodo("Todo en masse " .. i) end
+Check(tracker.title.text == "- Todo (11)" and tracker.rows[8].shown and not tracker.rows[9]
+    and tracker.more.shown and tracker.more.text:find("%+ 3 autre"), "au-delà de 8 lignes : « + 3 autre(s) »")
+for i = #ns.db.todos, 4, -1 do ns.RemoveTodo(i) end
+Check(tracker.title.text == "- Todo (2)" and not tracker.more.shown, "suppressions : encart à jour")
+-- Réglage et commande.
+Run("encart")
+Check(not tracker.shown and ns.db.settings.showTodoTracker == false, "/journal encart masque l'encart")
+ns.ShowMainWindow("settings")
+Check(not settingsPanel.trackerCheck.checked, "case des réglages synchronisée")
+settingsPanel.trackerCheck.checked = true
+settingsPanel.trackerCheck.scripts.OnClick(settingsPanel.trackerCheck)
+Check(tracker.shown and ns.db.settings.showTodoTracker, "réglage : encart réaffiché")
+ns.ToggleMainWindow()
+-- Tout terminé : l'encart se cache seul.
+for _, i in ipairs(ns.GetOpenTodoIndexes()) do ns.SetTodoDone(i, true) end
+Check(not tracker.shown, "aucun todo ouvert : encart caché")
+ns.AddTodo("Nouveau todo")
+Check(tracker.shown and tracker.title.text == "- Todo (1)", "nouveau todo : encart réapparu")
 
 print(("\n%d sortie(s) chat, %d échec(s)"):format(#output, failures))
 os.exit(failures == 0 and 0 or 1)
