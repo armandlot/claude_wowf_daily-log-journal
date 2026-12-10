@@ -4,7 +4,7 @@ Addon de journal de bord pour WoW Forever : découpage du jeu en sessions,
 temps forts, notes et todo list pour les sessions suivantes, et historique
 sur toute la vie du personnage.
 
-## État : v0.5.0, encart des todos à l'écran, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
+## État : v0.6.0, suivi de l'or par session, skin « journal » (parchemin), encart des todos à l'écran, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
 
 - Découpage en sessions : une session commence à `PLAYER_LOGIN` et se termine à `PLAYER_LOGOUT`.
   - Un `/reload` ne coupe pas la session (détecté via `PLAYER_ENTERING_WORLD`).
@@ -16,7 +16,7 @@ sur toute la vie du personnage.
   - butin remarquable (`CHAT_MSG_LOOT`), qualité rare (bleu) ou mieux par défaut ;
   - zone visitée pour la première fois (`ZONE_CHANGED_NEW_AREA`) et découverte de la carte (« Découverte : … », `UI_INFO_MESSAGE`) ;
   - mort (`PLAYER_DEAD`), avec le lieu.
-- Or : gains et dépenses cumulés par session (`PLAYER_MONEY`), sans entrée au journal.
+- Or : gains et pertes cumulés par session (`PLAYER_MONEY`), avec le détail par source, sans entrée au journal (voir « Suivi de l'or »).
 - Écriture hors combat : un temps fort reçu en combat est mis en attente et écrit à la sortie du combat.
 - Résumé des temps forts d'une session, construit à partir du journal ; rappel de la session précédente à la connexion.
 - Commande `/journal` :
@@ -25,6 +25,25 @@ sur toute la vie du personnage.
   - `/journal resume [n]` : temps forts de la session n (en cours par défaut)
   - `/journal log [n]` : n dernières entrées du journal
   - `/journal help` : aide
+
+## Suivi de l'or (v0.6.0)
+
+- Chaque session garde l'or **gagné**, l'or **perdu** et le **solde net**, plus la bourse au début et à la fin.
+- **Détail par source**, deviné d'après la fenêtre ouverte au moment du mouvement : quêtes, butin, marchand (ventes, achats et réparations), hôtel des ventes, courrier, échanges, entraîneurs, vols, banque de guilde, barbier, sinon « autre ».
+- **Session précédente** :
+  - en tête de l'onglet Session (session en cours) : bloc « Or de la session précédente » avec gagné, perdu, net, bourse début → fin et détail par source ;
+  - dans le rappel au login (chat) : ligne « Or : +X gagnés, -Y perdus, net ±Z » et ligne « dont » par source ;
+  - dans le sous-titre des onglets Todo/Notes ouverts au login : « Laissé à la session du … (or : ±Z) ».
+- **Sessions plus anciennes** : avec `<` `>` dans l'onglet Session, chaque session affiche son bloc « Or de cette session » ; `/journal or [n]` donne dans le chat le bilan des n dernières sessions (10 par défaut) et le total de la période.
+- Données : `session.moneyGained`, `session.moneySpent` (cuivre, déjà présents depuis la v0.2.0) et `session.moneyBySource[source] = { gained, spent }` (nouveau : les sessions jouées avant la v0.6.0 ont leurs totaux mais pas le détail).
+
+## Skin « journal » (v0.6.0)
+
+- Nouvelle apparence par défaut, dans l'esprit d'un vieux carnet de bord : page de **parchemin**, **cadre de bois**, titre « Journal de bord » en police de livre (Morpheus, celle des titres de quêtes) avec un filet ornemental, texte à l'**encre brune**, titres de rubriques en rouge sombre, gains en vert et pertes en rouge foncé lisibles sur le papier.
+- **Onglets stylisés** : bandes de cuir clair, l'onglet choisi plus foncé et souligné, libellés en police de livre.
+- **Encart des todos** sur parchemin, bordure brune.
+- Uniquement des polices et textures du client WoW (aucune image ajoutée, aucune bibliothèque externe, rien de repris d'un autre addon).
+- Réglage : bouton « Apparence du journal » dans l'onglet Réglages (Journal ↔ Classique), ou `/journal skin [journal|classique]`. Le changement est immédiat, sans `/reload`. Le skin classique est l'apparence des versions 0.4 et 0.5.
 
 ## Interface graphique (v0.4.0)
 
@@ -81,6 +100,18 @@ sur toute la vie du personnage.
   - les onglets sont des boutons simples en haut de la fenêtre (pas les onglets de Blizzard), pour ne dépendre d'aucun modèle d'onglet propre à une version ;
   - les liens d'objets du butin s'affichent en couleur dans les onglets Session et Journal mais ne sont pas cliquables ;
   - rien n'est protégé : la fenêtre et le bouton s'ouvrent aussi en combat, seul l'enregistrement au journal attend la fin du combat.
+- Suivi de l'or (v0.6.0), hypothèses :
+  - la source d'un mouvement est **devinée** : fenêtre ouverte (événements `MERCHANT_SHOW`, `MAIL_SHOW`, `AUCTION_HOUSE_SHOW`, `TRADE_SHOW`, `TRAINER_SHOW`, `TAXIMAP_OPENED`, `GUILDBANKFRAME_OPENED`, `BARBER_SHOP_OPEN`, `LOOT_OPENED` et leurs fermetures, ou `PLAYER_INTERACTION_MANAGER_FRAME_SHOW/HIDE`), ou événement de moins de 2 s (quête rendue, `CHAT_MSG_MONEY` pour l'argent ramassé). Une quête ou un butin ne peuvent que rapporter ; tout le reste tombe dans « autre » ;
+  - un événement absent du client est ignoré sans erreur (inscription protégée) ;
+  - la bourse lue à chaque entrée dans le monde (`PLAYER_ENTERING_WORLD`) sert de référence : un mouvement pendant un écran de chargement n'est pas compté ;
+  - l'or des sessions jouées avant la v0.6.0 n'a pas de détail par source.
+- Skin journal (v0.6.0), à valider en jeu (c'est la partie la plus incertaine, une capture d'écran m'aidera) :
+  - parchemin : atlas `QuestBG-Parchment` s'il existe (vérifié par `C_Texture.GetAtlasInfo`), sinon le fichier `Interface\AchievementFrame\UI-Achievement-Parchment-Horizontal` ; une couleur parchemin unie est toujours dessous, donc la page reste lisible même si aucune texture n'est trouvée ;
+  - cadre : `Interface\AchievementFrame\UI-Achievement-WoodBorder` (bordure de bois des hauts faits) ; s'il manque, la fenêtre n'a pas de cadre mais reste utilisable ;
+  - filet sous le titre : `Interface\QuestFrame\UI-HorizontalBreak` ;
+  - polices : `Fonts\MORPHEUS.TTF` pour les titres et onglets (remplacée par la police standard en russe, coréen et chinois), police standard du jeu pour le texte, sans ombre. Le client n'a pas de vraie police manuscrite : Morpheus est la plus proche d'un livre ;
+  - les textures du modèle `BasicFrameTemplateWithInset` sont masquées en skin journal ; le bouton de fermeture (croix rouge), les barres de défilement et les champs de saisie gardent leur aspect standard ;
+  - les liens d'objets gardent leur couleur de qualité (le bleu et le violet restent lisibles sur le parchemin, le vert un peu moins).
 - Encart des todos (v0.5.0), à valider en jeu :
   - le modèle `BackdropTemplate` (fond sombre semi-transparent et bordure d'infobulle) existe dans le client Forever ; sinon l'encart s'affiche sans fond ;
   - position par défaut choisie à l'aveugle (en haut à droite, 90 px du bord, 260 px sous le haut de l'écran) : elle peut chevaucher le suivi des quêtes de Blizzard ou un autre addon ; il suffit de glisser le titre ;
@@ -89,8 +120,8 @@ sur toute la vie du personnage.
 
 ## Tests hors jeu
 
-- `lua5.1 tests/simulation.lua` rejoue une session avec une API WoW factice (journal et résumé).
-- `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) et l'encart des todos (coche depuis l'encart, synchronisation avec l'onglet, repli, glisser, réglage) avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
+- `lua5.1 tests/simulation.lua` rejoue une session avec une API WoW factice (journal, résumé, or par source, session précédente, `/journal or`).
+- `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) l'encart des todos (coche depuis l'encart, synchronisation avec l'onglet, repli, glisser, réglage), le bilan d'or dans l'interface et le changement de skin, avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
 
 ## Installation
 
@@ -161,6 +192,14 @@ Jouer ensuite quelques minutes (rendre une quête, changer de zone, monter de ni
 5. **Glisser le titre** pour déplacer le cadre, faire `/reload` : il doit rester à sa place. `/journal encart reset` le remet en haut à droite.
 6. Cocher tous les todos : le cadre disparaît. `/journal encart` (ou la case dans Réglages) le masque ou le réaffiche.
 7. À me signaler : un cadre qui chevauche le suivi des quêtes, un texte trop long qui déborde, ou une capture pour juger l'aspect.
+
+### 5 quater. Tester l'or et le skin journal (nouveau en v0.6.0)
+
+1. Ouvrir la fenêtre (`/journal ui`) : elle doit ressembler à une **page de parchemin** avec un cadre de bois, le titre « Journal de bord » et des onglets en cuir. Faire une capture d'écran et me l'envoyer : c'est le point le plus incertain.
+2. Onglet Réglages, bouton « Apparence du journal » : passer en « Classique » puis revenir à « Journal (parchemin) ». Le changement doit être immédiat. L'encart des todos change aussi.
+3. Vendre un objet gris chez un marchand, réparer, ouvrir un courrier avec de l'or, rendre une quête : l'onglet Session (session en cours) doit afficher « Or de la session en cours » avec ces mouvements rangés par source (marchand, courrier, quêtes).
+4. Se déconnecter et revenir : le chat affiche « Or : +X gagnés, -Y perdus, net ±Z » dans le rappel, et l'onglet Session commence par « Or de la session précédente ».
+5. `/journal or` : bilan des dernières sessions. À me signaler : un mouvement rangé dans la mauvaise source, ou trop de « autre ».
 
 ### 6. Tester le rappel au login suivant
 

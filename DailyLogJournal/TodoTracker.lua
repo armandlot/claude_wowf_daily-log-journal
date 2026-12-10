@@ -42,7 +42,7 @@ local function CreateRow(index)
         ns.SetTodoDone(row.todoIndex, self:GetChecked() and true or false)
     end)
 
-    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text = ns.SkinText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), "bodySmall")
     row.text:SetPoint("TOPLEFT", 22, -1)
     row.text:SetWidth(TEXT_WIDTH)
     row.text:SetJustifyH("LEFT")
@@ -87,9 +87,22 @@ local function Create()
             edgeSize = 12,
             insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
-        f:SetBackdropColor(0, 0, 0, 0.55)
-        f:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
     end
+    -- Skin journal : page de parchemin à bord brun ; classique : fond sombre.
+    f.parchment = ns.CreateParchment(f, 3)
+    ns.OnSkinChanged(function(skin)
+        local journal = skin == "journal"
+        f.parchment:SetShown(journal)
+        if f.SetBackdropColor then
+            if journal then
+                f:SetBackdropColor(0, 0, 0, 0)
+                f:SetBackdropBorderColor(0.45, 0.28, 0.12, 1)
+            else
+                f:SetBackdropColor(0, 0, 0, 0.55)
+                f:SetBackdropBorderColor(0.4, 0.4, 0.4, 0.8)
+            end
+        end
+    end)
     f.rows = {}
     tracker = f
 
@@ -125,12 +138,12 @@ local function Create()
     header:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.header = header
 
-    f.title = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.title = ns.SkinText(header:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
     f.title:SetPoint("LEFT", 2, 0)
     f.title:SetJustifyH("LEFT")
 
     -- Ligne « + N autres » quand la liste dépasse MAX_ROWS.
-    f.more = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.more = ns.SkinText(f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"), "dimSmall")
     f.more:SetJustifyH("LEFT")
 
     ApplyPosition()

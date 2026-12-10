@@ -32,6 +32,14 @@ local function Build(panel)
         y = y + 30 + (extra or 0)
     end
 
+    local skinLabel = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
+    skinLabel:SetText("Apparence du journal :")
+    Place(skinLabel, -6)
+    panel.skin = ns.CreateButton(panel, "", 200, function()
+        ns.NextSkin()
+    end)
+    Place(panel.skin, 6)
+
     panel.autoCheck = ns.CreateCheck(panel, "Ouvrir les notes et la todo au login (s'il en reste)",
         function(v) s().showNotesAtLogin = v end)
     Place(panel.autoCheck)
@@ -54,7 +62,7 @@ local function Build(panel)
         end)
     Place(panel.trackerCheck, 10)
 
-    local label = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local label = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
     label:SetText("Butin noté au journal à partir de la qualité :")
     Place(label, -6)
     panel.quality = ns.CreateButton(panel, "", 200, function()
@@ -63,13 +71,15 @@ local function Build(panel)
     end)
     Place(panel.quality, 20)
 
-    local help = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local help = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), "bodySmall")
     help:SetWidth(ns.PANEL_WIDTH - 24)
     help:SetJustifyH("LEFT")
     help:SetText("Minimap : clic gauche ouvre ou ferme cette fenêtre, clic droit ouvre la todo, "
         .. "glisser le bouton le déplace autour de la minimap.\n"
         .. "Encart des todos : cocher une ligne la termine ; titre : clic gauche replie, "
         .. "clic droit ouvre la todo, glisser déplace.\n"
+        .. "Or : /journal or [n] donne le bilan des n dernières sessions.\n"
+        .. "Apparence : /journal skin [journal|classique].\n"
         .. "Commandes : /journal help. Le journal n'est écrit qu'hors combat : "
         .. "un temps fort reçu en combat est noté à la sortie du combat.")
     Place(help)
@@ -82,6 +92,7 @@ local function Refresh(panel)
     panel.minimapCheck:SetChecked(s.showMinimapButton ~= false)
     panel.trackerCheck:SetChecked(s.showTodoTracker ~= false)
     panel.quality:SetText(QualityLabel(s.lootMinQuality))
+    panel.skin:SetText(ns.SkinLabel(ns.GetSkin()))
 end
 
 ns.RegisterTab("settings", "Réglages", Build, Refresh)

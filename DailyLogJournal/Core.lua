@@ -24,6 +24,8 @@ ns.DEFAULT_SETTINGS = {
     minimapAngle = 220,
     -- Encart des todos à l'écran (TodoTracker.lua).
     showTodoTracker = true,
+    -- Apparence des fenêtres (Skin.lua) : "journal" (parchemin) ou "classic".
+    skin = "journal",
 }
 
 -- Structure vide de la base de données par personnage.
@@ -86,6 +88,21 @@ function ns.RegisterEvent(event, handler)
         frame:RegisterEvent(event)
     end
     handlers[#handlers + 1] = handler
+end
+
+-- Comme ns.RegisterEvent, pour un événement qui peut ne pas exister dans
+-- ce client : le jeu refuse l'inscription d'un événement inconnu par une
+-- erreur, qu'on ignore ici. Renvoie vrai si l'inscription a réussi.
+function ns.RegisterEventSafe(event, handler)
+    if ns.events[event] then
+        ns.RegisterEvent(event, handler)
+        return true
+    end
+    if pcall(frame.RegisterEvent, frame, event) then
+        ns.events[event] = { handler }
+        return true
+    end
+    return false
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)

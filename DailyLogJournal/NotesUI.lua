@@ -18,11 +18,11 @@ local function CreateRow(panel, index)
         ns.SetTodoDone(row.index, self:GetChecked())
     end)
 
-    row.bullet = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.bullet = ns.SkinText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "body")
     row.bullet:SetPoint("TOPLEFT", 8, -2)
     row.bullet:SetText("•")
 
-    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.text = ns.SkinText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlight"), "body")
     row.text:SetPoint("TOPLEFT", 26, -2)
     row.text:SetWidth(TEXT_WIDTH)
     row.text:SetJustifyH("LEFT")
@@ -50,7 +50,7 @@ local function LayoutRow(panel, row, index, item, y)
     row.bullet:SetShown(not isTodo)
     if isTodo then
         row.check:SetChecked(item.done)
-        row.text:SetText(item.done and ("|cff888888" .. item.text .. "|r") or item.text)
+        row.text:SetText(item.done and ns.Ink("dim", item.text) or item.text)
     else
         row.text:SetText(item.text)
     end
@@ -101,9 +101,9 @@ local function Build(kind)
         panel.kind = kind
         panel.rows = {}
 
-        panel.header = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        panel.header = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
         panel.header:SetPoint("TOPLEFT", 4, -4)
-        panel.subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        panel.subtitle = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), "bodySmall")
         panel.subtitle:SetPoint("TOPRIGHT", -4, -6)
         panel.subtitle:SetJustifyH("RIGHT")
 
@@ -113,6 +113,7 @@ local function Build(kind)
         input:SetPoint("TOPLEFT", 10, -24)
         input:SetAutoFocus(false)
         input:SetMaxLetters(255)
+        ns.SkinText(input, "input")
         input:SetScript("OnEnterPressed", function() AddFromInput(panel) end)
         input:SetScript("OnEscapePressed", input.ClearFocus)
         panel.input = input
@@ -130,7 +131,7 @@ local function Build(kind)
         scroll:SetScrollChild(content)
         panel.content = content
 
-        panel.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+        panel.empty = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontDisable"), "dim")
         panel.empty:SetPoint("TOPLEFT", 8, -62)
         panel.empty:SetText(kind == "todo" and "Rien à faire pour l'instant."
             or "Aucune note. Écrivez ci-dessus ce qu'il faut retenir pour la prochaine fois.")
@@ -146,13 +147,15 @@ end
 ns.RegisterTab("todo", "Todo", Build("todo"), Refresh)
 ns.RegisterTab("note", "Notes", Build("note"), Refresh)
 
--- Rappel affiché au login : date de la session précédente.
+-- Rappel affiché au login : date et bilan d'or de la session précédente.
 local function PreviousSessionText()
     local sessions = ns.db.sessions
     local current = ns.GetCurrentSession and ns.GetCurrentSession()
     local previous = sessions[current and (#sessions - 1) or #sessions]
     if previous and previous.startTime then
-        return ("Laissé à la session du %s."):format(date("%d/%m/%Y à %H:%M", previous.startTime))
+        local _, _, net = ns.GoldTotals(previous)
+        return ("Laissé à la session du %s (or : %s)."):format(
+            date("%d/%m/%Y à %H:%M", previous.startTime), ns.SignedMoney(net))
     end
     return ""
 end

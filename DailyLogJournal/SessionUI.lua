@@ -11,21 +11,50 @@ local REASONS = {
 
 local shownSession   -- numéro de la session affichée ; nil = session en cours
 
+local function Head(text)
+    return ns.Ink("head", text)
+end
+
+-- Bilan d'or de la session précédente, en tête de la session en cours.
+local function PreviousGoldLines(session)
+    local sessions = ns.db.sessions
+    local previous = sessions[session.id - 1]
+    if session.stopTime or not previous then return {} end
+    local _, _, net = ns.GoldTotals(previous)
+    local lines = {
+        Head(("Or de la session précédente (n°%d, %s) :"):format(previous.id,
+            date("%d/%m à %H:%M", previous.startTime))),
+    }
+    for _, line in ipairs(ns.GoldLines(previous, ns.Ink)) do
+        lines[#lines + 1] = "  " .. line
+    end
+    lines[#lines + 1] = ""
+    return lines, net
+end
+
 local function SessionLines(session)
-    local lines = ns.BuildSummary(session)
+    local lines = PreviousGoldLines(session)
+    for _, line in ipairs(ns.BuildSummary(session, true)) do
+        lines[#lines + 1] = line
+    end
     local start = session.start or {}
     lines[#lines + 1] = ""
-    lines[#lines + 1] = ("|cffffd100Départ :|r niveau %s, %s"):format(
+    lines[#lines + 1] = Head(session.stopTime and "Or de cette session :" or "Or de la session en cours :")
+    for _, line in ipairs(ns.GoldLines(session, ns.Ink)) do
+        lines[#lines + 1] = "  " .. line
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = ("%s niveau %s, %s"):format(Head("Départ :"),
         tostring(start.level or "?"), start.zone or "?")
     if session.stopTime then
-        lines[#lines + 1] = ("|cffffd100Fin :|r %s, %s"):format(
+        lines[#lines + 1] = ("%s %s, %s"):format(Head("Fin :"),
             date("%d/%m/%Y à %H:%M", session.stopTime),
             REASONS[session.endReason] or session.endReason or "terminée")
     end
 
     local entries = ns.GetSessionEntries(session.id)
     lines[#lines + 1] = ""
-    lines[#lines + 1] = ("|cffffd100Chronologie (%d) :|r"):format(#entries)
+    lines[#lines + 1] = Head(("Chronologie (%d) :"):format(#entries))
     for _, entry in ipairs(entries) do
         lines[#lines + 1] = ("  %s  %s"):format(date("%H:%M", entry.time), ns.FormatEntry(entry))
     end
@@ -48,9 +77,9 @@ local function BuildSession(panel)
         ns.RefreshMainWindow()
     end)
     currentB:SetPoint("LEFT", nextB, "RIGHT", 4, 0)
-    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.title = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
     panel.title:SetPoint("LEFT", currentB, "RIGHT", 10, 0)
-    panel.prev, panel.next = prev, nextB
+    panel.prev, panel.next, panel.current = prev, nextB, currentB
     panel.box = ns.CreateScrollText(panel, 32)
 end
 
@@ -87,7 +116,7 @@ local function BuildJournal(panel)
         if page < panel.pages then page = page + 1; ns.RefreshMainWindow() end
     end)
     older:SetPoint("LEFT", newer, "RIGHT", 4, 0)
-    panel.title = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    panel.title = ns.SkinText(panel:CreateFontString(nil, "OVERLAY", "GameFontNormal"), "header")
     panel.title:SetPoint("LEFT", older, "RIGHT", 10, 0)
     panel.newer, panel.older = newer, older
     panel.box = ns.CreateScrollText(panel, 32)
@@ -110,8 +139,9 @@ local function RefreshJournal(panel)
     local first = total - (page - 1) * PAGE_SIZE
     for i = first, math.max(1, first - PAGE_SIZE + 1), -1 do
         local entry = journal[i]
-        lines[#lines + 1] = ("|cff888888%s  s%s|r  %s"):format(
-            date("%d/%m/%Y %H:%M", entry.time), tostring(entry.session or "?"),
+        lines[#lines + 1] = ("%s  %s"):format(
+            ns.Ink("dim", ("%s  s%s"):format(date("%d/%m/%Y %H:%M", entry.time),
+                tostring(entry.session or "?"))),
             ns.FormatEntry(entry))
     end
     panel.box:SetLines(lines)

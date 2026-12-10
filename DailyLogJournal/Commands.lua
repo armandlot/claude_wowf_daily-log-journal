@@ -77,7 +77,9 @@ local function ShowHelp()
     ns.Print("  /journal sessions [n] : n dernières sessions (10 par défaut)")
     ns.Print("  /journal resume [n] : temps forts de la session n (en cours par défaut)")
     ns.Print("  /journal log [n] : n dernières entrées du journal (15 par défaut)")
+    ns.Print("  /journal or [n] : or gagné et perdu des n dernières sessions (10 par défaut)")
     ns.Print("  /journal ui : ouvrir/fermer la fenêtre à onglets")
+    ns.Print("  /journal skin [journal|classique] : apparence des fenêtres")
     ns.Print("  /journal minimap : afficher/cacher le bouton de la minimap")
     ns.Print("  /journal encart : afficher/cacher l'encart des todos à l'écran")
     ns.Print("  /journal encart reset : remettre l'encart à sa place par défaut")
@@ -101,6 +103,18 @@ SlashCmdList.DAILYLOGJOURNAL = function(msg)
         ShowSummary(tonumber(rest))
     elseif cmd == "log" then
         ShowLog(tonumber(rest))
+    elseif cmd == "or" or cmd == "gold" then
+        ns.PrintGoldHistory(tonumber(rest))
+    elseif cmd == "skin" or cmd == "apparence" then
+        rest = rest:lower()
+        if rest == "classique" or rest == "classic" then
+            ns.SetSkin("classic")
+        elseif rest == "journal" then
+            ns.SetSkin("journal")
+        else
+            ns.NextSkin()
+        end
+        ns.Print("apparence : %s.", ns.SkinLabel(ns.GetSkin()))
     elseif cmd == "ui" or cmd == "fenetre" or cmd == "fenêtre" then
         ns.ToggleMainWindow()
     elseif cmd == "minimap" then
