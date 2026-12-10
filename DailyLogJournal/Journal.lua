@@ -20,6 +20,9 @@ end
 local function Store(entry)
     local journal = ns.db.journal
     journal[#journal + 1] = entry
+    if ns.RefreshMainWindow then
+        ns.RefreshMainWindow()
+    end
 end
 
 local function Flush()

@@ -19,6 +19,9 @@ ns.DEFAULT_SETTINGS = {
     lootMinQuality = 3,
     -- Afficher le résumé de la session précédente à la connexion.
     summaryOnLogin = true,
+    -- Bouton de la minimap : affiché, et sa position (angle en degrés).
+    showMinimapButton = true,
+    minimapAngle = 220,
 }
 
 -- Structure vide de la base de données par personnage.

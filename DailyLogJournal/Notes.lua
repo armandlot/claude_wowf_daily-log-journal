@@ -127,13 +127,13 @@ end
 function ns.HandleNotesCommand(cmd, rest)
     if cmd == "note" then
         if rest == "" then
-            ns.ToggleNotesWindow()
+            ns.ToggleNotesWindow("note")
         elseif ns.AddNote(rest) then
             ns.Print("note ajoutée (%d).", #ns.db.notes)
         end
     elseif cmd == "todo" then
         if rest == "" then
-            ns.ToggleNotesWindow()
+            ns.ToggleNotesWindow("todo")
         elseif ns.AddTodo(rest) then
             ns.Print("todo ajouté (%d).", #ns.db.todos)
         end
@@ -178,7 +178,7 @@ function ns.HandleNotesCommand(cmd, rest)
 end
 
 ns.NOTES_HELP = {
-    "  /journal notes : ouvrir/fermer la fenêtre notes et todo",
+    "  /journal notes : ouvrir/fermer les onglets Todo et Notes",
     "  /journal notes liste : les afficher dans le chat",
     "  /journal note <texte> : ajouter une note",
     "  /journal todo <texte> : ajouter un todo",

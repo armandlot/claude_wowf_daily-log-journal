@@ -2,9 +2,10 @@
 ## Title: Daily Log Journal
 ## Notes: Journal de bord : sessions de jeu, temps forts, notes et todo list.
 ## Author: Armand
-## Version: 0.3.0
+## Version: 0.4.0
 ## SavedVariablesPerCharacter: DailyLogJournalDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
+## AddonCompartmentFunc: DailyLogJournal_OnAddonCompartmentClick
 
 Core.lua
 Journal.lua
@@ -13,4 +14,8 @@ Tracking.lua
 Summary.lua
 Commands.lua
 Notes.lua
+MainUI.lua
+SessionUI.lua
 NotesUI.lua
+SettingsUI.lua
+Minimap.lua

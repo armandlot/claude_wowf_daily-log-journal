@@ -1,23 +1,14 @@
--- Daily Log Journal : fenêtre des notes et de la todo list.
--- Créée à la première ouverture ; rafraîchie par ns.RefreshNotesWindow().
+-- Daily Log Journal : onglets « Todo » et « Notes » de la fenêtre principale.
+-- Les deux onglets partagent le même modèle de panneau (saisie + liste).
 local _, ns = ...
 
-local WIDTH, HEIGHT = 420, 480
-local CONTENT_WIDTH = WIDTH - 60
+local CONTENT_WIDTH = ns.PANEL_WIDTH - 40
 local TEXT_WIDTH = CONTENT_WIDTH - 60
 
-local window
-local rows, headers = {}, {}
+local loginText = ""   -- rappel de la session précédente, affiché au login
 
-local function CreateHeader(parent, index)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fs:SetJustifyH("LEFT")
-    headers[index] = fs
-    return fs
-end
-
-local function CreateRow(parent, index)
-    local row = CreateFrame("Frame", nil, parent)
+local function CreateRow(panel, index)
+    local row = CreateFrame("Frame", nil, panel.content)
     row:SetWidth(CONTENT_WIDTH)
 
     row.check = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
@@ -41,21 +32,20 @@ local function CreateRow(parent, index)
     row.delete:SetSize(20, 20)
     row.delete:SetPoint("TOPRIGHT", 0, 2)
     row.delete:SetScript("OnClick", function()
-        if row.kind == "todo" then
+        if panel.kind == "todo" then
             ns.RemoveTodo(row.index)
         else
             ns.RemoveNote(row.index)
         end
     end)
 
-    rows[index] = row
+    panel.rows[index] = row
     return row
 end
 
--- Place une ligne sous la précédente ; renvoie la nouvelle position y.
-local function LayoutRow(row, kind, index, item, y)
-    row.kind, row.index = kind, index
-    local isTodo = kind == "todo"
+local function LayoutRow(panel, row, index, item, y)
+    row.index = index
+    local isTodo = panel.kind == "todo"
     row.check:SetShown(isTodo)
     row.bullet:SetShown(not isTodo)
     if isTodo then
@@ -72,60 +62,13 @@ local function LayoutRow(row, kind, index, item, y)
     return y + height
 end
 
-function ns.RefreshNotesWindow()
-    if not window or not window:IsShown() then return end
-    local content = window.content
-    local notes, todos = ns.db.notes, ns.db.todos
-    local y, r, h = 0, 0, 0
-
-    local function Header(text)
-        h = h + 1
-        local fs = headers[h] or CreateHeader(content, h)
-        fs:ClearAllPoints()
-        fs:SetPoint("TOPLEFT", 0, -y)
-        fs:SetText(text)
-        fs:Show()
-        y = y + 20
-    end
-
-    local function Item(kind, index, item)
-        r = r + 1
-        local row = rows[r] or CreateRow(content, r)
-        y = LayoutRow(row, kind, index, item, y)
-    end
-
-    Header(("Todo (%d à faire)"):format(ns.CountOpenTodos()))
-    if #todos == 0 then
-        Header("|cff888888Rien à faire pour l'instant.|r")
-    end
-    for i, todo in ipairs(todos) do
-        Item("todo", i, todo)
-    end
-
-    y = y + 10
-    Header(("Notes (%d)"):format(#notes))
-    if #notes == 0 then
-        Header("|cff888888Aucune note.|r")
-    end
-    for i, note in ipairs(notes) do
-        Item("note", i, note)
-    end
-
-    for i = r + 1, #rows do rows[i]:Hide() end
-    for i = h + 1, #headers do headers[i]:Hide() end
-    content:SetHeight(math.max(y, 1))
-
-    window.autoCheck:SetChecked(ns.db.settings == nil or ns.db.settings.showNotesAtLogin ~= false)
-end
-
-local function AddFromInput(kind)
-    local box = window.input
-    local text = box:GetText()
+local function AddFromInput(panel)
+    local box = panel.input
     local added
-    if kind == "note" then
-        added = ns.AddNote(text)
+    if panel.kind == "note" then
+        added = ns.AddNote(box:GetText())
     else
-        added = ns.AddTodo(text)
+        added = ns.AddTodo(box:GetText())
     end
     if added then
         box:SetText("")
@@ -133,85 +76,77 @@ local function AddFromInput(kind)
     box:SetFocus()
 end
 
-local function CreateWindow()
-    local f = CreateFrame("Frame", "DailyLogJournalNotesFrame", UIParent, "BasicFrameTemplateWithInset")
-    f:SetSize(WIDTH, HEIGHT)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:SetScript("OnShow", ns.RefreshNotesWindow)
-    f:Hide()
-    -- Échap ferme la fenêtre.
-    table.insert(UISpecialFrames, f:GetName())
-
-    if f.TitleText then
-        f.TitleText:SetText("Journal : notes et todo")
+local function Refresh(panel)
+    local isTodo = panel.kind == "todo"
+    local items = isTodo and ns.db.todos or ns.db.notes
+    if isTodo then
+        panel.header:SetText(("Todo : %d à faire sur %d"):format(ns.CountOpenTodos(), #items))
+    else
+        panel.header:SetText(("Notes : %d"):format(#items))
     end
+    panel.subtitle:SetText(loginText)
+    panel.empty:SetShown(#items == 0)
 
-    f.subtitle = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    f.subtitle:SetPoint("TOPLEFT", 16, -32)
-    f.subtitle:SetPoint("TOPRIGHT", -16, -32)
-    f.subtitle:SetJustifyH("LEFT")
-
-    -- Saisie : Entrée ajoute un todo, les boutons choisissent le type.
-    local input = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    input:SetSize(WIDTH - 170, 22)
-    input:SetPoint("TOPLEFT", 22, -52)
-    input:SetAutoFocus(false)
-    input:SetMaxLetters(255)
-    input:SetScript("OnEnterPressed", function() AddFromInput("todo") end)
-    input:SetScript("OnEscapePressed", input.ClearFocus)
-    f.input = input
-
-    local addTodo = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    addTodo:SetSize(70, 22)
-    addTodo:SetPoint("LEFT", input, "RIGHT", 8, 0)
-    addTodo:SetText("+ Todo")
-    addTodo:SetScript("OnClick", function() AddFromInput("todo") end)
-
-    local addNote = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    addNote:SetSize(70, 22)
-    addNote:SetPoint("LEFT", addTodo, "RIGHT", 4, 0)
-    addNote:SetText("+ Note")
-    addNote:SetScript("OnClick", function() AddFromInput("note") end)
-
-    -- Liste défilante.
-    local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 16, -84)
-    scroll:SetPoint("BOTTOMRIGHT", -34, 44)
-    local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(CONTENT_WIDTH, 1)
-    scroll:SetScrollChild(content)
-    f.content = content
-
-    -- Bas de fenêtre : ouverture auto et nettoyage.
-    local auto = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    auto:SetSize(24, 24)
-    auto:SetPoint("BOTTOMLEFT", 14, 12)
-    auto:SetScript("OnClick", function(self)
-        ns.db.settings = ns.db.settings or {}
-        ns.db.settings.showNotesAtLogin = self:GetChecked() and true or false
-    end)
-    local autoLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    autoLabel:SetPoint("LEFT", auto, "RIGHT", 2, 0)
-    autoLabel:SetText("Ouvrir au login")
-    f.autoCheck = auto
-
-    local clean = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    clean:SetSize(150, 22)
-    clean:SetPoint("BOTTOMRIGHT", -14, 12)
-    clean:SetText("Retirer les terminés")
-    clean:SetScript("OnClick", function() ns.ClearDoneTodos() end)
-
-    return f
+    local y = 0
+    for i, item in ipairs(items) do
+        local row = panel.rows[i] or CreateRow(panel, i)
+        y = LayoutRow(panel, row, i, item, y)
+    end
+    for i = #items + 1, #panel.rows do panel.rows[i]:Hide() end
+    panel.content:SetHeight(math.max(y, 1))
 end
 
--- Texte d'en-tête : rappel de la session précédente à l'ouverture au login.
+local function Build(kind)
+    return function(panel)
+        panel.kind = kind
+        panel.rows = {}
+
+        panel.header = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        panel.header:SetPoint("TOPLEFT", 4, -4)
+        panel.subtitle = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        panel.subtitle:SetPoint("TOPRIGHT", -4, -6)
+        panel.subtitle:SetJustifyH("RIGHT")
+
+        -- Saisie : Entrée ou le bouton ajoute à la liste de l'onglet.
+        local input = CreateFrame("EditBox", nil, panel, "InputBoxTemplate")
+        input:SetSize(ns.PANEL_WIDTH - 130, 22)
+        input:SetPoint("TOPLEFT", 10, -24)
+        input:SetAutoFocus(false)
+        input:SetMaxLetters(255)
+        input:SetScript("OnEnterPressed", function() AddFromInput(panel) end)
+        input:SetScript("OnEscapePressed", input.ClearFocus)
+        panel.input = input
+
+        local add = ns.CreateButton(panel, kind == "todo" and "+ Todo" or "+ Note", 100,
+            function() AddFromInput(panel) end)
+        add:SetPoint("LEFT", input, "RIGHT", 8, 0)
+
+        -- Liste défilante.
+        local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
+        scroll:SetPoint("TOPLEFT", 4, -56)
+        scroll:SetPoint("BOTTOMRIGHT", -26, kind == "todo" and 34 or 4)
+        local content = CreateFrame("Frame", nil, scroll)
+        content:SetSize(CONTENT_WIDTH, 1)
+        scroll:SetScrollChild(content)
+        panel.content = content
+
+        panel.empty = panel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+        panel.empty:SetPoint("TOPLEFT", 8, -62)
+        panel.empty:SetText(kind == "todo" and "Rien à faire pour l'instant."
+            or "Aucune note. Écrivez ci-dessus ce qu'il faut retenir pour la prochaine fois.")
+
+        if kind == "todo" then
+            local clean = ns.CreateButton(panel, "Retirer les terminés", 160,
+                function() ns.ClearDoneTodos() end)
+            clean:SetPoint("BOTTOMRIGHT", -4, 4)
+        end
+    end
+end
+
+ns.RegisterTab("todo", "Todo", Build("todo"), Refresh)
+ns.RegisterTab("note", "Notes", Build("note"), Refresh)
+
+-- Rappel affiché au login : date de la session précédente.
 local function PreviousSessionText()
     local sessions = ns.db.sessions
     local current = ns.GetCurrentSession and ns.GetCurrentSession()
@@ -222,16 +157,26 @@ local function PreviousSessionText()
     return ""
 end
 
+-- Points d'entrée gardés depuis la v0.3.0 (Notes.lua, /journal notes).
+ns.RefreshNotesWindow = ns.RefreshMainWindow
+
+-- Au login : onglet Todo s'il reste un todo à faire, sinon Notes.
 function ns.ShowNotesWindow(atLogin)
-    window = window or CreateWindow()
-    window.subtitle:SetText(atLogin and PreviousSessionText() or "")
-    window:Show()
-    ns.RefreshNotesWindow()
+    loginText = atLogin and PreviousSessionText() or ""
+    local key = ns.GetCurrentTab and ns.GetCurrentTab()
+    if atLogin or (key ~= "todo" and key ~= "note") then
+        key = (ns.CountOpenTodos() > 0 or #ns.db.notes == 0) and "todo" or "note"
+    end
+    ns.ShowMainWindow(key)
 end
 
-function ns.ToggleNotesWindow()
-    if window and window:IsShown() then
-        window:Hide()
+function ns.ToggleNotesWindow(kind)
+    local key = ns.GetCurrentTab()
+    if ns.IsMainWindowShown() and (kind == nil and (key == "todo" or key == "note") or key == kind) then
+        ns.ToggleMainWindow()
+    elseif kind then
+        loginText = ""
+        ns.ShowMainWindow(kind)
     else
         ns.ShowNotesWindow(false)
     end

@@ -1,4 +1,5 @@
--- Simulation hors jeu des notes et todos : lua5.1 tests/notes_simulation.lua
+-- Simulation hors jeu des notes, todos et de l'interface (fenêtre à onglets,
+-- bouton de minimap) : lua5.1 tests/notes_simulation.lua
 -- Les API WoW sont remplacées par des bouchons minimaux.
 local output, timers, frames = {}, {}, {}
 local clock = 1000000
@@ -17,8 +18,13 @@ local function Stub()
         if k == "GetChecked" then return function(self) return self.checked end end
         if k == "SetScript" then return function(self, name, fn) self.scripts[name] = fn end end
         if k == "GetStringHeight" then return function() return 14 end end
+        if k == "GetWidth" then return function() return 140 end end
+        if k == "GetCenter" then return function() return 500, 400 end end
+        if k == "GetEffectiveScale" then return function() return 1 end end
+        if k == "SetPoint" then return function(self, ...) self.point = { ... } end end
+        if k == "SetEnabled" then return function(self, v) self.enabled = v end end
         if k == "GetName" then return function(self) return self.name end end
-        if k == "CreateFontString" then return function() return Stub() end end
+        if k == "CreateFontString" or k == "CreateTexture" then return function() return Stub() end end
         return function() end
     end })
 end
@@ -29,6 +35,9 @@ function CreateFrame(_, name)
     return f
 end
 UIParent, UISpecialFrames = Stub(), {}
+Minimap, GameTooltip = Stub(), Stub()
+local cursor = { 500, 400 }
+function GetCursorPosition() return cursor[1], cursor[2] end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) output[#output + 1] = msg end }
 function GetServerTime() return clock end
 function UnitLevel() return 10 end
@@ -100,19 +109,84 @@ clock = clock + 86400
 Fire("PLAYER_LOGIN")
 Fire("PLAYER_ENTERING_WORLD", true, false)
 RunTimers()
-local win = _G.DailyLogJournalNotesFrame
-for _, f in ipairs(frames) do if f.name == "DailyLogJournalNotesFrame" then win = f end end
+local win
+for _, f in ipairs(frames) do if f.name == "DailyLogJournalFrame" then win = f end end
 Check(win and win.shown, "fenêtre ouverte au login de la session suivante")
-Check(win.subtitle.text:find("Laissé à la session du") ~= nil, "rappel de la session précédente")
+Check(ns.GetCurrentTab() == "todo", "ouverte sur l'onglet Todo (un todo reste à faire)")
+local todoPanel = ns.GetTabPanel("todo")
+Check(todoPanel.subtitle.text:find("Laissé à la session du") ~= nil, "rappel de la session précédente")
+Check(todoPanel.header.text == "Todo : 1 à faire sur 2", "en-tête de l'onglet Todo")
 
--- Saisie via la fenêtre et suppression.
-win.input.text = "Monter cuisine à 150"
-win.input.scripts.OnEnterPressed(win.input)
-Check(#ns.db.todos == 3 and win.input.text == "", "Entrée dans la fenêtre ajoute un todo")
+-- Saisie via l'onglet et suppression.
+todoPanel.input.text = "Monter cuisine à 150"
+todoPanel.input.scripts.OnEnterPressed(todoPanel.input)
+Check(#ns.db.todos == 3 and todoPanel.input.text == "", "Entrée dans l'onglet Todo ajoute un todo")
+Check(todoPanel.rows[3].shown and todoPanel.rows[3].text.text == "Monter cuisine à 150", "ligne affichée après ajout")
+todoPanel.rows[2].check.checked = true
+todoPanel.rows[2].check.scripts.OnClick(todoPanel.rows[2].check)
+Check(ns.db.todos[2].done, "case cochée dans l'onglet")
+
+-- Onglets : Notes, Session, Journal, Réglages.
+ns.GetTabButton("note").scripts.OnClick()
+local notePanel = ns.GetTabPanel("note")
+Check(ns.GetCurrentTab() == "note" and notePanel.shown and not todoPanel.shown, "onglet Notes affiché seul")
+notePanel.input.text = "Note depuis l'onglet"
+notePanel.input.scripts.OnEnterPressed(notePanel.input)
+Check(#ns.db.notes == 2 and notePanel.header.text == "Notes : 2", "Entrée dans l'onglet Notes ajoute une note")
+ns.GetTabButton("session").scripts.OnClick()
+local sessionPanel = ns.GetTabPanel("session")
+Check(sessionPanel.title.text == "Session 2 sur 2" and sessionPanel.box.text.text:find("Session n°2") ~= nil, "onglet Session : session en cours")
+sessionPanel.prev.scripts.OnClick()
+Check(sessionPanel.title.text == "Session 1 sur 2", "onglet Session : session précédente")
+ns.AddEntry("quest", { title = "Les Murlocs" })
+ns.GetTabButton("journal").scripts.OnClick()
+local journalPanel = ns.GetTabPanel("journal")
+Check(journalPanel.box.text.text:find("quête rendue : Les Murlocs") ~= nil, "onglet Journal : entrée affichée")
+ns.AddEntry("death", { zone = "Elwynn" })
+Check(journalPanel.box.text.text:find("^|cff888888[^\n]*mort à Elwynn") ~= nil, "onglet Journal rafraîchi, plus récent en premier")
+ns.GetTabButton("settings").scripts.OnClick()
+local settingsPanel = ns.GetTabPanel("settings")
+Check(settingsPanel.autoCheck.checked and settingsPanel.minimapCheck.checked, "réglages affichés")
+settingsPanel.quality.scripts.OnClick()
+Check(ns.db.settings.lootMinQuality == 4 and settingsPanel.quality.text:find("violet"), "qualité du butin modifiée")
+Check(ns.db.settings.lastTab == "settings", "dernier onglet mémorisé")
+
+-- Bouton de la minimap.
+local mm
+for _, f in ipairs(frames) do if f.name == "DailyLogJournalMinimapButton" then mm = f end end
+Check(mm and mm.shown, "bouton de minimap créé au login")
+mm.scripts.OnClick(mm, "LeftButton")
+Check(not win.shown, "clic gauche ferme la fenêtre")
+mm.scripts.OnClick(mm, "LeftButton")
+Check(win.shown and ns.GetCurrentTab() == "settings", "clic gauche la rouvre sur le dernier onglet")
+mm.scripts.OnClick(mm, "RightButton")
+Check(win.shown and ns.GetCurrentTab() == "todo", "clic droit : onglet Todo")
+mm.scripts.OnClick(mm, "RightButton")
+Check(not win.shown, "second clic droit : fermeture")
+mm.scripts.OnEnter(mm)
+mm.scripts.OnDragStart(mm)
+cursor = { 500, 500 }   -- curseur au-dessus du centre de la minimap
+mm.scripts.OnUpdate()
+mm.scripts.OnDragStop(mm)
+Check(ns.db.settings.minimapAngle == 90 and mm.scripts.OnUpdate == nil, "glisser : angle 90° sauvegardé")
+Check(math.abs(mm.point[4]) < 0.01 and math.abs(mm.point[5] - 80) < 0.01, "bouton replacé au-dessus de la minimap")
+settingsPanel.minimapCheck.checked = false
+settingsPanel.minimapCheck.scripts.OnClick(settingsPanel.minimapCheck)
+Check(not mm.shown, "bouton caché par le réglage")
+Run("minimap")
+Check(mm.shown and ns.db.settings.showMinimapButton, "/journal minimap le réaffiche")
+Run("ui")
+Check(win.shown, "/journal ui ouvre la fenêtre")
+DailyLogJournal_OnAddonCompartmentClick()
+Check(not win.shown, "menu des addons : ouvre/ferme")
+Run("notes")
+Check(win.shown and (ns.GetCurrentTab() == "todo" or ns.GetCurrentTab() == "note"), "/journal notes ouvre Todo/Notes")
+Run("notes")
+Check(not win.shown, "/journal notes referme")
 Run("nettoyer")
-Check(#ns.db.todos == 2, "todos terminés retirés")
+Check(#ns.db.todos == 1, "todos terminés retirés")
 Run("suppr note 1")
-Check(#ns.db.notes == 0, "note supprimée")
+Check(#ns.db.notes == 1, "note supprimée")
 
 -- Désactivation de l'ouverture auto.
 Run("auto")
