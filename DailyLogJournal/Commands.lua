@@ -77,6 +77,8 @@ local function ShowHelp()
     ns.Print("  /journal sessions [n] : n dernières sessions (10 par défaut)")
     ns.Print("  /journal resume [n] : temps forts de la session n (en cours par défaut)")
     ns.Print("  /journal log [n] : n dernières entrées du journal (15 par défaut)")
+    ns.Print("  /journal ui : ouvrir/fermer la fenêtre à onglets")
+    ns.Print("  /journal minimap : afficher/cacher le bouton de la minimap")
     for _, line in ipairs(ns.NOTES_HELP) do
         ns.Print(line)
     end
@@ -97,6 +99,13 @@ SlashCmdList.DAILYLOGJOURNAL = function(msg)
         ShowSummary(tonumber(rest))
     elseif cmd == "log" then
         ShowLog(tonumber(rest))
+    elseif cmd == "ui" or cmd == "fenetre" or cmd == "fenêtre" then
+        ns.ToggleMainWindow()
+    elseif cmd == "minimap" then
+        local s = ns.db.settings
+        s.showMinimapButton = s.showMinimapButton == false
+        ns.UpdateMinimapButton()
+        ns.Print("bouton de la minimap : %s.", s.showMinimapButton and "affiché" or "caché")
     elseif ns.HandleNotesCommand(cmd, rest) then
         -- traité par Notes.lua
     else

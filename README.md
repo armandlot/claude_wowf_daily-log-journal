@@ -4,7 +4,7 @@ Addon de journal de bord pour WoW Forever : découpage du jeu en sessions,
 temps forts, notes et todo list pour les sessions suivantes, et historique
 sur toute la vie du personnage.
 
-## État : v0.3.0, journal continu, temps forts, notes et todo list
+## État : v0.4.0, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
 
 - Découpage en sessions : une session commence à `PLAYER_LOGIN` et se termine à `PLAYER_LOGOUT`.
   - Un `/reload` ne coupe pas la session (détecté via `PLAYER_ENTERING_WORLD`).
@@ -26,10 +26,27 @@ sur toute la vie du personnage.
   - `/journal log [n]` : n dernières entrées du journal
   - `/journal help` : aide
 
+## Interface graphique (v0.4.0)
+
+- **Bouton sur la minimap** (icône de livre), sans bibliothèque externe :
+  - clic gauche : ouvrir/fermer la fenêtre (sur le dernier onglet utilisé) ;
+  - clic droit : ouvrir/fermer l'onglet Todo ;
+  - glisser : déplacer le bouton autour de la minimap ; la position (angle) est sauvegardée par personnage dans `DailyLogJournalDB.settings.minimapAngle` ;
+  - survol : session en cours, nombre de todos et de notes.
+  - Le bouton peut être caché (onglet Réglages ou `/journal minimap`). L'addon apparaît aussi dans le menu des addons de la minimap (`AddonCompartmentFunc`).
+- **Fenêtre « Daily Log Journal » à onglets** (déplaçable, Échap ferme) :
+  - **Session** : temps forts de la session en cours, départ, fin et chronologie détaillée ; boutons `<` `>` pour parcourir les sessions précédentes, « En cours » pour revenir.
+  - **Journal** : journal continu de toute la vie du personnage, du plus récent au plus ancien, par pages de 50, avec le numéro de session.
+  - **Todo** et **Notes** : l'ancienne fenêtre notes et todo, séparée en deux onglets (même saisie, cases à cocher, croix, « Retirer les terminés »).
+  - **Réglages** : ouverture au login, résumé dans le chat au login, bouton de minimap, qualité minimale du butin noté (vert, bleu, violet, orange).
+- La fenêtre se met à jour toute seule quand un temps fort est écrit au journal (donc hors combat) ou qu'une note change.
+- Ouverture au login : comme avant, mais dans la fenêtre à onglets, sur Todo s'il reste un todo à faire, sinon Notes.
+- Nouvelles commandes : `/journal ui` (ouvrir/fermer la fenêtre), `/journal minimap` (afficher/cacher le bouton). Toutes les commandes précédentes restent ; `/journal notes`, `/journal note` et `/journal todo` sans texte ouvrent les onglets correspondants.
+
 ## Notes et todo list pour les prochaines sessions
 
-- Fenêtre « Journal : notes et todo » : saisie en haut (Entrée ou « + Todo » ajoute un todo, « + Note » une note), cases à cocher pour les todos, croix pour supprimer, bouton « Retirer les terminés ».
-- Ouverture automatique au login (pas après un `/reload`) s'il reste au moins une note ou un todo non terminé, avec la date de la session précédente. Désactivable par la case « Ouvrir au login » ou `/journal auto`.
+- Onglets Todo et Notes de la fenêtre principale : saisie en haut (Entrée ou le bouton « + Todo » / « + Note » ajoute à la liste de l'onglet), cases à cocher pour les todos, croix pour supprimer, bouton « Retirer les terminés ».
+- Ouverture automatique au login (pas après un `/reload`) s'il reste au moins une note ou un todo non terminé, avec la date de la session précédente. Désactivable dans l'onglet Réglages ou par `/journal auto`.
 - Commandes :
   - `/journal notes` : ouvrir/fermer la fenêtre ; `/journal notes liste` : tout afficher dans le chat
   - `/journal note <texte>`, `/journal todo <texte>` : ajouter
@@ -48,11 +65,18 @@ sur toute la vie du personnage.
 - « Zone découverte » = zone jamais visitée depuis l'installation de l'addon, plus les découvertes de carte du jeu. Les zones visitées avant l'installation reviendront donc une fois comme « nouvelles ».
 - La cause d'une mort n'est pas notée : le journal de combat est restreint sous Midnight.
 - Les entrées en attente pendant un combat sont perdues si le client plante avant la fin du combat.
+- Interface (v0.4.0), à valider en jeu :
+  - les modèles d'interface utilisés existent dans le client Forever : `BasicFrameTemplateWithInset`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `UIPanelCloseButton`, `InputBoxTemplate`, `UIPanelScrollFrameTemplate` ;
+  - le bouton de minimap est placé sur un cercle de rayon « demi-largeur de la minimap + 10 » : sur une minimap carrée ou redimensionnée par un autre addon, il peut flotter un peu à côté du bord ;
+  - les textures du bouton (`Interface\Minimap\MiniMap-TrackingBorder`, `UI-Minimap-Background`, `UI-Minimap-ZoomButton-Highlight`, icône `INV_Misc_Book_09`) existent dans le client ;
+  - les onglets sont des boutons simples en haut de la fenêtre (pas les onglets de Blizzard), pour ne dépendre d'aucun modèle d'onglet propre à une version ;
+  - les liens d'objets du butin s'affichent en couleur dans les onglets Session et Journal mais ne sont pas cliquables ;
+  - rien n'est protégé : la fenêtre et le bouton s'ouvrent aussi en combat, seul l'enregistrement au journal attend la fin du combat.
 
 ## Tests hors jeu
 
 - `lua5.1 tests/simulation.lua` rejoue une session avec une API WoW factice (journal et résumé).
-- `lua5.1 tests/notes_simulation.lua` teste les notes et la todo list.
+- `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
 
 ## Installation
 
@@ -98,11 +122,21 @@ Entrer en jeu avec un personnage, puis dans le chat :
 | `/journal` | La session en cours : numéro, heure de début, niveau. |
 | `/journal todo Vendre les sacs à l'HV` | Confirmation qu'un todo a été ajouté. |
 | `/journal note Penser à la quête du Défias` | Confirmation qu'une note a été ajoutée. |
-| `/journal notes` | **La fenêtre « Journal : notes et todo »** s'ouvre avec la note et le todo. Vérifier qu'on peut cocher le todo, en ajouter un depuis la zone de saisie (touche Entrée), la déplacer et la fermer (croix ou Échap). |
+| `/journal notes` | **La fenêtre « Daily Log Journal »** s'ouvre sur l'onglet Todo (ou Notes). Vérifier qu'on peut cocher le todo, en ajouter un depuis la zone de saisie (touche Entrée), passer à l'onglet Notes, déplacer la fenêtre et la fermer (croix ou Échap). |
 | `/journal log` | Les dernières entrées du journal (au moins la zone où l'on se trouve). |
 | `/journal resume` | Les temps forts de la session en cours. |
 
 Jouer ensuite quelques minutes (rendre une quête, changer de zone, monter de niveau si possible), puis refaire `/journal resume` et `/journal log` : les événements doivent y apparaître.
+
+### 5 bis. Tester l'interface (nouveau en v0.4.0)
+
+1. Un **bouton rond avec un livre** doit être collé au bord de la minimap (en bas à gauche par défaut). Le survoler : une bulle indique la session et le nombre de todos.
+2. **Clic gauche** : la fenêtre à onglets s'ouvre ; nouveau clic gauche : elle se ferme.
+3. **Clic droit** : la fenêtre s'ouvre sur l'onglet Todo.
+4. Passer sur chaque onglet (Session, Journal, Todo, Notes, Réglages) : aucun ne doit être vide ou provoquer d'erreur Lua. Dans Session, essayer `<` et `>` s'il y a plusieurs sessions.
+5. **Glisser le bouton** autour de la minimap, faire `/reload` : il doit rester à sa nouvelle place.
+6. Dans Réglages, décocher « Bouton sur la minimap » : le bouton disparaît ; `/journal minimap` le fait revenir.
+7. À me signaler : un bouton mal placé (trop loin du bord, caché derrière un autre), un texte qui dépasse, un onglet illisible, ou une capture de la fenêtre pour juger l'aspect.
 
 ### 6. Tester le rappel au login suivant
 
