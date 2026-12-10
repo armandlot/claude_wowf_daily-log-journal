@@ -33,8 +33,15 @@ function CreateFrame()
 end
 local function fire(e, ...) __frame.onEvent(__frame, e, ...) end
 
+-- Charge les fichiers dans l'ordre du .toc, comme le jeu.
+local TOC_FILES = {}
+for line in io.lines("DailyLogJournal/DailyLogJournal_Forever.toc") do
+    local file = line:match("^([%w_]+)%.lua%s*$")
+    if file then TOC_FILES[#TOC_FILES + 1] = file end
+end
+
 local ns = {}
-for _, f in ipairs({ "Core", "Journal", "Sessions", "Tracking", "Summary", "Commands" }) do
+for _, f in ipairs(TOC_FILES) do
     assert(loadfile("DailyLogJournal/" .. f .. ".lua"))("DailyLogJournal", ns)
 end
 
