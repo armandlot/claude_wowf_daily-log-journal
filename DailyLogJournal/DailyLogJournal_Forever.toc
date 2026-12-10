@@ -9,3 +9,5 @@
 Core.lua
 Sessions.lua
 Commands.lua
+Notes.lua
+NotesUI.lua

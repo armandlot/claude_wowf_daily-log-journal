@@ -37,24 +37,32 @@ local function InitDB()
     ns.db = db
 end
 
--- Cadre unique qui distribue les événements vers ns.events[EVENT](...).
+-- Cadre unique qui distribue les événements vers les fonctions inscrites.
+-- Plusieurs fichiers peuvent écouter le même événement : les fonctions
+-- sont appelées dans l'ordre d'inscription.
 local frame = CreateFrame("Frame")
 ns.events = {}
 
 function ns.RegisterEvent(event, handler)
-    ns.events[event] = handler
-    frame:RegisterEvent(event)
+    local handlers = ns.events[event]
+    if not handlers then
+        handlers = {}
+        ns.events[event] = handlers
+        frame:RegisterEvent(event)
+    end
+    handlers[#handlers + 1] = handler
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)
-    local handler = ns.events[event]
-    if handler then
-        handler(...)
+    local handlers = ns.events[event]
+    if handlers then
+        for i = 1, #handlers do
+            handlers[i](...)
+        end
     end
 end)
 
 ns.RegisterEvent("ADDON_LOADED", function(name)
     if name ~= ADDON_NAME then return end
     InitDB()
-    frame:UnregisterEvent("ADDON_LOADED")
 end)

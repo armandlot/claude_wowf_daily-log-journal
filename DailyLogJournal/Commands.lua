@@ -59,6 +59,9 @@ local function ShowHelp()
     ns.Print("commandes :")
     ns.Print("  /journal : session en cours")
     ns.Print("  /journal sessions [n] : n dernières sessions (10 par défaut)")
+    for _, line in ipairs(ns.NOTES_HELP) do
+        ns.Print(line)
+    end
     ns.Print("  /journal help : cette aide")
 end
 
@@ -72,6 +75,8 @@ SlashCmdList.DAILYLOGJOURNAL = function(msg)
         ShowCurrent()
     elseif cmd == "sessions" then
         ShowHistory(tonumber(rest))
+    elseif ns.HandleNotesCommand(cmd, rest) then
+        -- traité par Notes.lua
     else
         ShowHelp()
     end
