@@ -8,6 +8,8 @@ function GetServerTime() return clock end
 gameTime = 0
 function GetTime() return gameTime end
 function UnitLevel() return state.level end
+function UnitName() return "Arthas" end
+function GetRealmName() return "Les Clairvoyants" end
 function GetMoney() return state.money end
 function GetRealZoneText() return state.zone end
 function GetSubZoneText() return state.sub end

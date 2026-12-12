@@ -31,7 +31,7 @@ local function ShowTooltip(self)
         GameTooltip:AddLine(("Session n°%d, %s"):format(session.id,
             ns.FormatDuration(ns.SessionDuration(session))), 1, 1, 1)
     end
-    GameTooltip:AddLine(("%d todo(s) à faire, %d note(s)"):format(ns.CountOpenTodos(), #ns.db.notes), 1, 1, 1)
+    GameTooltip:AddLine(("%d todo(s) à faire, %d note(s)"):format(ns.CountOpenTodos(), #ns.GetNotes()), 1, 1, 1)
     GameTooltip:AddLine("Clic gauche : ouvrir/fermer", 0.6, 0.6, 0.6)
     GameTooltip:AddLine("Clic droit : todo", 0.6, 0.6, 0.6)
     GameTooltip:AddLine("Glisser : déplacer", 0.6, 0.6, 0.6)

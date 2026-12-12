@@ -4,12 +4,13 @@ Addon de journal de bord pour WoW Forever : découpage du jeu en sessions,
 temps forts, notes et todo list pour les sessions suivantes, et historique
 sur toute la vie du personnage.
 
-## État : v0.6.0, suivi de l'or par session, skin « journal » (parchemin), encart des todos à l'écran, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
+## État : v0.7.0, notes et todos partagés entre les personnages du compte, suivi de l'or par session, skin « journal » (parchemin), encart des todos à l'écran, interface graphique (bouton minimap, fenêtre à onglets), journal continu, temps forts, notes et todo list
 
 - Découpage en sessions : une session commence à `PLAYER_LOGIN` et se termine à `PLAYER_LOGOUT`.
   - Un `/reload` ne coupe pas la session (détecté via `PLAYER_ENTERING_WORLD`).
   - Une session coupée sans déconnexion (plantage) est fermée au login suivant avec le statut « interrompue », datée de la dernière activité connue (à 60 s près).
-- Données par personnage dans `DailyLogJournalDB` (`SavedVariablesPerCharacter`) : `sessions`, `journal`, `notes`, `todos`, `settings`.
+- Données par personnage dans `DailyLogJournalDB` (`SavedVariablesPerCharacter`) : `sessions`, `journal`, `settings`.
+- Notes et todos au niveau du compte dans `DailyLogJournalSharedDB` (`SavedVariables`), partagés entre les personnages (voir « Notes et todos partagés entre personnages »).
 - Journal continu (`DailyLogJournalDB.journal`) sur toute la vie du personnage, une entrée par temps fort, rattachée à sa session :
   - montée de niveau (`PLAYER_LEVEL_UP`) ;
   - quête rendue (`QUEST_TURNED_IN`), avec titre, XP et or de la récompense ;
@@ -66,10 +67,24 @@ sur toute la vie du personnage.
 
 - Petit cadre flottant, façon suivi de quêtes, qui liste les **todos non terminés** (8 lignes au plus, puis « + N autre(s) »). Il se cache tout seul quand il n'y a aucun todo ouvert et réapparaît dès qu'on en ajoute un.
 - **Une case à cocher par ligne** : cocher termine le todo sans ouvrir la fenêtre du journal. La ligne disparaît de l'encart ; le todo reste dans l'onglet Todo, coché, avec sa date et sa session de réalisation.
-- Encart et onglet Todo utilisent les mêmes données (`DailyLogJournalDB.todos`) : un ajout, une coche ou une suppression, d'un côté ou par commande, met l'autre à jour aussitôt.
+- Encart et onglet Todo utilisent les mêmes données (`DailyLogJournalSharedDB.todos`, todos visibles sur ce personnage) : un ajout, une coche ou une suppression, d'un côté ou par commande, met l'autre à jour aussitôt.
 - Titre de l'encart : clic gauche replie/déplie, clic droit ouvre l'onglet Todo, glisser déplace l'encart. La position est sauvegardée par personnage (`settings.trackerPoint`), l'état replié aussi (`settings.trackerCollapsed`).
 - Position par défaut : en haut à droite, sous la minimap.
 - Réglages : case « Encart des todos à l'écran » dans l'onglet Réglages, ou `/journal encart` (afficher/masquer) ; `/journal encart reset` remet l'encart à sa place par défaut.
+
+## Notes et todos partagés entre personnages (v0.7.0)
+
+- **Par défaut, une note ou un todo est partagé** : il s'affiche sur tous les personnages du compte qui ont l'addon activé (y compris ceux créés plus tard).
+- **Bouton « Persos » sur chaque ligne** des onglets Todo et Notes (libellé « Tous », « Moi », un nom ou « N persos ») : il ouvre un petit cadre « Visible pour : » avec une case « Tous les personnages » et une case par personnage connu du compte (couleur de classe, « (vous) » pour le personnage connecté). Chaque clic s'applique tout de suite. Une ligne n'apparaît que sur les personnages cochés (onglets, encart, rappel au login, compteurs).
+  - Décocher un personnage quand « Tous » est coché garde tous les autres ; recocher tous les personnages connus redonne « Tous ».
+  - Le dernier personnage coché ne peut pas être décoché (la ligne ne serait plus visible nulle part).
+  - Survoler le bouton : à qui la ligne est visible, qui l'a écrite et quand, qui a coché le todo.
+- **Case « Voir aussi ceux des autres persos »** en bas des onglets : affiche en grisé les lignes réservées à d'autres personnages, pour les réaffecter depuis n'importe quel personnage.
+- **État partagé** : cocher un todo sur un personnage le coche pour tous ceux qui le voient. Supprimer une ligne la supprime pour tous ; « Retirer les terminés » ne retire que les todos terminés visibles sur le personnage connecté.
+- Liste des personnages : un personnage s'inscrit à sa première connexion avec l'addon. `/journal persos` les liste, `/journal persos oublier <Nom>` en retire un (personnage supprimé, par exemple).
+- Commande : `/journal cible note|todo <n> tous|moi|Nom1,Nom2` (numéro de `/journal notes liste`).
+- Synchronisation : le jeu lit les sauvegardes du compte à la connexion et les écrit à la déconnexion (ou au `/reload`). Un changement fait sur un personnage apparaît sur un autre à sa prochaine connexion.
+- **Migration depuis la v0.6.0** : les notes et todos existants de chaque personnage passent dans la base du compte à sa première connexion en v0.7.0, sans perte (texte, dates, sessions, état coché), **réservés à ce personnage** (rien ne change à l'écran). Le bouton « Persos » permet ensuite de les partager.
 
 ## Notes et todo list pour les prochaines sessions
 
@@ -105,6 +120,10 @@ sur toute la vie du personnage.
   - un événement absent du client est ignoré sans erreur (inscription protégée) ;
   - la bourse lue à chaque entrée dans le monde (`PLAYER_ENTERING_WORLD`) sert de référence : un mouvement pendant un écran de chargement n'est pas compté ;
   - l'or des sessions jouées avant la v0.6.0 n'a pas de détail par source.
+- Partage entre personnages (v0.7.0), à valider en jeu :
+  - le personnage est identifié par « Nom-Royaume » (`UnitName`, `GetNormalizedRealmName`) lu à `PLAYER_LOGIN` ; renommer un personnage le fait apparaître comme un nouveau personnage (l'ancien nom s'oublie avec `/journal persos oublier`) ;
+  - les sauvegardes `SavedVariables` du compte sont communes à tous les royaumes d'un même compte WoW ;
+  - couleurs de classe : `RAID_CLASS_COLORS[classe].colorStr` ; sinon les noms s'affichent sans couleur.
 - Skin journal (v0.6.0), à valider en jeu (c'est la partie la plus incertaine, une capture d'écran m'aidera) :
   - parchemin : atlas `QuestBG-Parchment` s'il existe (vérifié par `C_Texture.GetAtlasInfo`), sinon le fichier `Interface\AchievementFrame\UI-Achievement-Parchment-Horizontal` ; une couleur parchemin unie est toujours dessous, donc la page reste lisible même si aucune texture n'est trouvée ;
   - cadre : `Interface\AchievementFrame\UI-Achievement-WoodBorder` (bordure de bois des hauts faits) ; s'il manque, la fenêtre n'a pas de cadre mais reste utilisable ;
@@ -121,6 +140,7 @@ sur toute la vie du personnage.
 ## Tests hors jeu
 
 - `lua5.1 tests/simulation.lua` rejoue une session avec une API WoW factice (journal, résumé, or par source, session précédente, `/journal or`).
+- `lua5.1 tests/shared_simulation.lua` simule plusieurs personnages du même compte (rechargement de l'addon à chaque connexion) : migration v0.6.0, partage par défaut, sélecteur de personnages, état coché partagé, encart, `/journal cible`, `/journal persos`.
 - `lua5.1 tests/notes_simulation.lua` teste les notes, la todo list et l'interface (onglets, bouton de minimap : clics, glisser, réglage) l'encart des todos (coche depuis l'encart, synchronisation avec l'onglet, repli, glisser, réglage), le bilan d'or dans l'interface et le changement de skin, avec des cadres factices : la logique est vérifiée, pas le rendu à l'écran.
 
 ## Installation
@@ -209,10 +229,19 @@ Jouer ensuite quelques minutes (rendre une quête, changer de zone, monter de ni
 4. Attendu : la fenêtre de notes s'ouvre toute seule avec la date de la session précédente, et le chat affiche le résumé de la session précédente.
 5. `/journal sessions` doit maintenant lister 2 sessions.
 
-Les données sont propres à chaque personnage : un autre personnage aura un journal vide.
+Le journal et les sessions sont propres à chaque personnage : un autre personnage aura un journal vide. Les notes et todos, eux, sont partagés (voir 6 bis).
+
+### 6 bis. Tester le partage entre personnages (nouveau en v0.7.0)
+
+1. Sur un premier personnage (A) : si vous aviez des notes en v0.6.0, un message du chat indique qu'elles ont été déplacées dans le journal du compte ; elles s'affichent comme avant avec le bouton « Moi ».
+2. Toujours sur A : `/journal note Note pour tout le compte` et `/journal todo Todo partagé`. Leur bouton affiche « Tous ».
+3. Se déconnecter et entrer avec un second personnage (B) : la fenêtre s'ouvre avec le todo partagé ; la note partagée est dans l'onglet Notes ; les anciennes notes de A n'y sont pas.
+4. Sur B : **cocher « Todo partagé »**. Dans l'onglet Notes, cliquer le bouton « Tous » de la note, puis décocher A dans le cadre « Visible pour » : le bouton devient « Moi ».
+5. Revenir sur A : le todo est **coché** ; la note réservée à B n'apparaît plus. Cocher « Voir aussi ceux des autres persos » : elle réapparaît en grisé, et on peut la réaffecter.
+6. Le personnage B doit apparaître dans `/journal persos`.
 
 ### 7. Si quelque chose ne va pas : quoi me renvoyer
 
 - **Une fenêtre d'erreur Lua** : une capture d'écran de la fenêtre entière suffit. Le texte est encore mieux : le message commence par le nom d'un fichier (par exemple `DailyLogJournal/Notes.lua:42: ...`), le recopier tel quel avec les lignes en dessous.
 - **Rien ne se passe** : dire quelle commande a été tapée, ce qui s'est affiché (ou non), et si l'addon apparaît bien coché dans la liste AddOns.
-- **Optionnel, si on me le demande** : le fichier de sauvegarde `_forever_\WTF\Account\<COMPTE>\<Royaume>\<Personnage>\SavedVariables\DailyLogJournal.lua` (il n'est écrit qu'à la déconnexion ou au /reload).
+- **Optionnel, si on me le demande** : le fichier de sauvegarde `_forever_\WTF\Account\<COMPTE>\<Royaume>\<Personnage>\SavedVariables\DailyLogJournal.lua` (journal du personnage) et `_forever_\WTF\Account\<COMPTE>\SavedVariables\DailyLogJournal.lua` (notes et todos du compte). Ils ne sont écrits qu'à la déconnexion ou au /reload.

@@ -45,6 +45,9 @@ function GetCursorPosition() return cursor[1], cursor[2] end
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, msg) output[#output + 1] = msg end }
 function GetServerTime() return clock end
 function UnitLevel() return 10 end
+function UnitName() return "Arthas" end
+function GetRealmName() return "Les Clairvoyants" end
+function UnitClass() return "Paladin", "PALADIN" end
 money = 0
 function GetMoney() return money end
 function GetRealZoneText() return "Elwynn" end
@@ -95,11 +98,11 @@ Check(not ns.ShouldShowNotesAtLogin(), "rien à afficher sans note ni todo")
 Run("todo Acheter des sacs")
 Run("todo Finir la quête des Murlocs")
 Run("note   Le forgeron de Comté-de-l'Or vend 100% moins cher  ")
-Check(#ns.db.todos == 2 and #ns.db.notes == 1, "2 todos et 1 note ajoutés")
-Check(ns.db.notes[1].text == "Le forgeron de Comté-de-l'Or vend 100% moins cher", "texte nettoyé, % conservé")
-Check(ns.db.todos[1].session == 1, "todo rattaché à la session 1")
+Check(#ns.GetTodos() == 2 and #ns.GetNotes() == 1, "2 todos et 1 note ajoutés")
+Check(ns.GetNotes()[1].text == "Le forgeron de Comté-de-l'Or vend 100% moins cher", "texte nettoyé, % conservé")
+Check(ns.GetTodos()[1].session == 1, "todo rattaché à la session 1")
 Run("fait 1")
-Check(ns.db.todos[1].done and ns.CountOpenTodos() == 1, "todo 1 coché")
+Check(ns.GetTodos()[1].done and ns.CountOpenTodos() == 1, "todo 1 coché")
 Run("notes liste")
 Fire("PLAYER_LOGOUT")
 
@@ -125,11 +128,11 @@ Check(todoPanel.header.text == "Todo : 1 à faire sur 2", "en-tête de l'onglet 
 -- Saisie via l'onglet et suppression.
 todoPanel.input.text = "Monter cuisine à 150"
 todoPanel.input.scripts.OnEnterPressed(todoPanel.input)
-Check(#ns.db.todos == 3 and todoPanel.input.text == "", "Entrée dans l'onglet Todo ajoute un todo")
+Check(#ns.GetTodos() == 3 and todoPanel.input.text == "", "Entrée dans l'onglet Todo ajoute un todo")
 Check(todoPanel.rows[3].shown and todoPanel.rows[3].text.text == "Monter cuisine à 150", "ligne affichée après ajout")
 todoPanel.rows[2].check.checked = true
 todoPanel.rows[2].check.scripts.OnClick(todoPanel.rows[2].check)
-Check(ns.db.todos[2].done, "case cochée dans l'onglet")
+Check(ns.GetTodos()[2].done, "case cochée dans l'onglet")
 
 -- Onglets : Notes, Session, Journal, Réglages.
 ns.GetTabButton("note").scripts.OnClick()
@@ -137,7 +140,7 @@ local notePanel = ns.GetTabPanel("note")
 Check(ns.GetCurrentTab() == "note" and notePanel.shown and not todoPanel.shown, "onglet Notes affiché seul")
 notePanel.input.text = "Note depuis l'onglet"
 notePanel.input.scripts.OnEnterPressed(notePanel.input)
-Check(#ns.db.notes == 2 and notePanel.header.text == "Notes : 2", "Entrée dans l'onglet Notes ajoute une note")
+Check(#ns.GetNotes() == 2 and notePanel.header.text == "Notes : 2", "Entrée dans l'onglet Notes ajoute une note")
 ns.GetTabButton("session").scripts.OnClick()
 local sessionPanel = ns.GetTabPanel("session")
 Check(sessionPanel.title.text == "Session 2 sur 2" and sessionPanel.box.text.text:find("Session n°2") ~= nil, "onglet Session : session en cours")
@@ -189,9 +192,9 @@ Check(win.shown and (ns.GetCurrentTab() == "todo" or ns.GetCurrentTab() == "note
 Run("notes")
 Check(not win.shown, "/journal notes referme")
 Run("nettoyer")
-Check(#ns.db.todos == 1, "todos terminés retirés")
+Check(#ns.GetTodos() == 1, "todos terminés retirés")
 Run("suppr note 1")
-Check(#ns.db.notes == 1, "note supprimée")
+Check(#ns.GetNotes() == 1, "note supprimée")
 
 -- Désactivation de l'ouverture auto.
 Run("auto")
@@ -214,7 +217,7 @@ Check(tracker.title.text == "- Todo (3)" and tracker.rows[3].shown
 -- Cocher dans l'encart, fenêtre fermée.
 Check(not win.shown, "fenêtre du journal fermée")
 local row = tracker.rows[2]
-local target = ns.db.todos[row.todoIndex]
+local target = row.todo
 Check(target.text == "Réparer l'armure", "ligne 2 de l'encart = bon todo")
 row.check.checked = true
 row.check.scripts.OnClick(row.check)
@@ -259,7 +262,7 @@ Check(ns.db.settings.trackerPoint == nil and tracker.point[1] == "TOPRIGHT", "/j
 for i = 1, 9 do ns.AddTodo("Todo en masse " .. i) end
 Check(tracker.title.text == "- Todo (11)" and tracker.rows[8].shown and not tracker.rows[9]
     and tracker.more.shown and tracker.more.text:find("%+ 3 autre"), "au-delà de 8 lignes : « + 3 autre(s) »")
-for i = #ns.db.todos, 4, -1 do ns.RemoveTodo(i) end
+for i = #ns.GetTodos(), 4, -1 do ns.RemoveTodo(i) end
 Check(tracker.title.text == "- Todo (2)" and not tracker.more.shown, "suppressions : encart à jour")
 -- Réglage et commande.
 Run("encart")
@@ -271,7 +274,7 @@ settingsPanel.trackerCheck.scripts.OnClick(settingsPanel.trackerCheck)
 Check(tracker.shown and ns.db.settings.showTodoTracker, "réglage : encart réaffiché")
 ns.ToggleMainWindow()
 -- Tout terminé : l'encart se cache seul.
-for _, i in ipairs(ns.GetOpenTodoIndexes()) do ns.SetTodoDone(i, true) end
+for _, todo in ipairs(ns.GetOpenTodos()) do ns.SetTodoDone(todo, true) end
 Check(not tracker.shown, "aucun todo ouvert : encart caché")
 ns.AddTodo("Nouveau todo")
 Check(tracker.shown and tracker.title.text == "- Todo (1)", "nouveau todo : encart réapparu")
