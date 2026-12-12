@@ -1,5 +1,5 @@
 -- Daily Log Journal : encart des todos à l'écran, façon suivi de quêtes.
--- Affiche les todos non terminés avec une case à cocher par ligne : cocher
+-- Affiche les todos non terminés de ce personnage avec une case à cocher par ligne : cocher
 -- met à jour les mêmes données que l'onglet Todo (ns.SetTodoDone), sans
 -- ouvrir la fenêtre. L'encart se cache seul quand il n'y a aucun todo ouvert.
 -- Réglages : settings.showTodoTracker (affiché ou non),
@@ -39,7 +39,7 @@ local function CreateRow(index)
     row.check:SetSize(20, 20)
     row.check:SetPoint("TOPLEFT", 0, 3)
     row.check:SetScript("OnClick", function(self)
-        ns.SetTodoDone(row.todoIndex, self:GetChecked() and true or false)
+        ns.SetTodoDone(row.todo, self:GetChecked() and true or false)
     end)
 
     row.text = ns.SkinText(row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"), "bodySmall")
@@ -50,15 +50,6 @@ local function CreateRow(index)
 
     tracker.rows[index] = row
     return row
-end
-
--- Indices (dans ns.db.todos) des todos non terminés, dans l'ordre.
-function ns.GetOpenTodoIndexes()
-    local list = {}
-    for i, todo in ipairs(ns.db.todos) do
-        if not todo.done then list[#list + 1] = i end
-    end
-    return list
 end
 
 local function ShowTooltip(self)
@@ -150,12 +141,13 @@ local function Create()
     return f
 end
 
--- Reconstruit l'encart depuis ns.db.todos. Appelé à chaque changement des
+-- Reconstruit l'encart depuis les todos ouverts affichés sur ce personnage
+-- (ns.GetOpenTodos, Notes.lua). Appelé à chaque changement des
 -- todos (Notes.lua), au login et quand un réglage change.
 function ns.RefreshTodoTracker()
     if not ns.db then return end
     local s = Settings()
-    local open = ns.GetOpenTodoIndexes()
+    local open = ns.GetOpenTodos()
     if s.showTodoTracker == false or #open == 0 then
         if tracker then tracker:Hide() end
         return
@@ -168,11 +160,10 @@ function ns.RefreshTodoTracker()
     local y = HEADER_HEIGHT + 2
     local shown = collapsed and 0 or math.min(#open, MAX_ROWS)
     for i = 1, shown do
-        local todoIndex = open[i]
         local row = tracker.rows[i] or CreateRow(i)
-        row.todoIndex = todoIndex
+        row.todo = open[i]
         row.check:SetChecked(false)
-        row.text:SetText(ns.db.todos[todoIndex].text)
+        row.text:SetText(row.todo.text)
         local height = math.max(18, row.text:GetStringHeight() + 4)
         row:SetHeight(height)
         row:ClearAllPoints()

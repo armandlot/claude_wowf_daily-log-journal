@@ -2,7 +2,8 @@
 ## Title: Daily Log Journal
 ## Notes: Journal de bord : sessions de jeu, temps forts, notes et todo list.
 ## Author: Armand
-## Version: 0.6.0
+## Version: 0.7.0
+## SavedVariables: DailyLogJournalSharedDB
 ## SavedVariablesPerCharacter: DailyLogJournalDB
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## AddonCompartmentFunc: DailyLogJournal_OnAddonCompartmentClick

@@ -2,7 +2,7 @@
 local ADDON_NAME, ns = ...
 
 ns.ADDON_NAME = ADDON_NAME
-ns.DB_VERSION = 2
+ns.DB_VERSION = 3
 
 -- Préfixe coloré pour les messages dans le chat.
 local PREFIX = "|cff66bbffJournal|r : "
@@ -29,7 +29,8 @@ ns.DEFAULT_SETTINGS = {
 }
 
 -- Structure vide de la base de données par personnage.
--- notes et todos sont réservés pour les prochaines étapes.
+-- Les notes et todos sont au niveau du compte (DailyLogJournalSharedDB,
+-- Notes.lua) depuis la v0.7.0.
 local function NewDB()
     return {
         version = ns.DB_VERSION,
@@ -37,8 +38,6 @@ local function NewDB()
         journal = {},    -- journal continu : une entrée par temps fort
         zonesSeen = {},  -- zones et sous-zones déjà visitées : [nom] = date
         settings = {},
-        notes = {},
-        todos = {},
     }
 end
 
@@ -49,8 +48,8 @@ local function InitDB()
     end
     local db = DailyLogJournalDB
     db.sessions = db.sessions or {}
-    db.notes = db.notes or {}
-    db.todos = db.todos or {}
+    -- v3 : db.notes et db.todos (v0.6.0 et avant) sont déplacés dans la
+    -- base partagée du compte au PLAYER_LOGIN (Notes.lua).
     -- v2 : journal continu, zones visitées, réglages.
     db.journal = db.journal or {}
     db.zonesSeen = db.zonesSeen or {}
